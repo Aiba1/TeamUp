@@ -1,11 +1,17 @@
-// TeamUp backend: Node http + SQLite (built-in, no npm install needed).
+// TeamUp backend: Node http + SQLite (built-in, no npm install needed). Needs Node 22+.
 import http from 'node:http';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 
-const PORT = 3000;
-const db = new DatabaseSync('teamup.db');
+const PORT = process.env.PORT || 3000;
+const DB_FILE = process.env.DB_FILE || 'teamup.db';
+const SESSION_HOURS = 24;
+const SPORTS = ['Basketball', 'Football', 'Volleyball', 'Tennis', 'Esports'];
+const LEVELS = ['Beginner', 'Intermediate', 'Advanced'];
+const TIMES = ['Mornings', 'Evenings', 'Weekends'];
+
+const db = new DatabaseSync(DB_FILE);
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS users (
@@ -37,23 +43,18 @@ db.exec(`
   );
 `);
 
-if (db.prepare('SELECT COUNT(*) AS n FROM events').get().n === 0) {
-  const seed = [
-    ['Campus Basketball Cup', 'Basketball', '2026-10-18', 'Almaty Sports Arena', 8, 'Annual university basketball cup. 5v5, FIBA rules.',
-      ['North Stars', 'Falcons', 'Wildcats', 'Titans', 'Raptors', 'Wolves', 'Eagles']],
-    ['Almaty Amateur League', 'Football', '2026-10-11', 'Central Football Field', 8, 'Weekend 7-a-side league for amateur teams.',
-      ['FC Steppe', 'Red Lions', 'Atlas', 'Dynamo', 'Kairat Fans', 'Blue Hawks', 'Sunrise', 'Old Boys']],
-    ['Weekend Volleyball Open', 'Volleyball', '2026-10-24', 'University Sports Hall', 16, 'Mixed teams welcome. Best of 3 sets.',
-      ['Spikers', 'Net Ninjas', 'Block Party', 'Aces', 'Sky High', 'Dig Deep']],
-    ['Doubles Tennis Day', 'Tennis', '2026-11-02', 'City Tennis Club', 4, 'One-day doubles knockout.', ['Kim / Lee', 'Smith / Ono']],
-  ];
-  const addEvent = db.prepare('INSERT INTO events (name, sport, date, location, max, description) VALUES (?, ?, ?, ?, ?, ?)');
-  const addTeam = db.prepare('INSERT INTO registrations (event_id, team) VALUES (?, ?)');
-  for (const [name, sport, date, location, max, description, teams] of seed) {
-    const { lastInsertRowid } = addEvent.run(name, sport, date, location, max, description);
-    teams.forEach(t => addTeam.run(lastInsertRowid, t));
-  }
+// Add new columns to databases created by older versions.
+function addColumn(table, column, type) {
+  const cols = db.prepare(`PRAGMA table_info(${table})`).all().map(c => c.name);
+  if (!cols.includes(column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
 }
+addColumn('sessions', 'created_at', 'INTEGER DEFAULT 0');
+addColumn('events', 'bracket', 'TEXT');
+addColumn('users', 'sport', "TEXT DEFAULT 'Basketball'");
+addColumn('users', 'level', "TEXT DEFAULT 'Intermediate'");
+addColumn('users', 'availability', "TEXT DEFAULT 'Weekends'");
+addColumn('users', 'role', "TEXT DEFAULT ''");
+addColumn('users', 'listed', 'INTEGER DEFAULT 0');
 
 /* ---------- Auth helpers ---------- */
 function hashPassword(password, salt = crypto.randomBytes(16).toString('hex')) {
@@ -65,17 +66,96 @@ function checkPassword(password, stored) {
 }
 function createSession(userId) {
   const token = crypto.randomBytes(32).toString('hex');
-  db.prepare('INSERT INTO sessions (token, user_id) VALUES (?, ?)').run(token, userId);
+  db.prepare('INSERT INTO sessions (token, user_id, created_at) VALUES (?, ?, ?)').run(token, userId, Date.now());
   return token;
 }
 function currentUser(req) {
   const token = (req.headers.authorization || '').replace('Bearer ', '');
-  return db.prepare('SELECT u.id, u.name, u.email FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?').get(token);
+  const row = db.prepare(`SELECT s.created_at, u.id, u.name, u.email, u.sport, u.level, u.availability, u.role, u.listed
+    FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?`).get(token);
+  if (!row) return null;
+  if (Date.now() - row.created_at > SESSION_HOURS * 3600 * 1000) {
+    db.prepare('DELETE FROM sessions WHERE token = ?').run(token); // expired
+    return null;
+  }
+  const { created_at, ...user } = row;
+  return { ...user, listed: !!user.listed };
+}
+
+/* ---------- Bracket logic (single elimination, stored on the server) ---------- */
+// Seeds go in registration order; byes go to the first seeds, so two byes never meet.
+function makeBracket(teams) {
+  let size = 2;
+  while (size < teams.length) size *= 2;
+  let order = [0];
+  while (order.length < size) {
+    const n = order.length * 2;
+    order = order.flatMap(s => [s, n - 1 - s]);
+  }
+  const rounds = [[]];
+  for (let i = 0; i < size / 2; i++) {
+    rounds[0].push({ a: teams[order[i * 2]] ?? null, b: teams[order[i * 2 + 1]] ?? null, sa: '', sb: '', w: null });
+  }
+  for (let n = size / 4; n >= 1; n /= 2) {
+    rounds.push(Array.from({ length: n }, () => ({ a: null, b: null, sa: '', sb: '', w: null })));
+  }
+  rounds[0].forEach((m, i) => {
+    if (m.a && !m.b) setWinner(rounds, 0, i, m.a);
+    if (!m.a && m.b) setWinner(rounds, 0, i, m.b);
+  });
+  return rounds;
+}
+function setWinner(rounds, r, i, w) {
+  rounds[r][i].w = w;
+  if (r + 1 < rounds.length) rounds[r + 1][Math.floor(i / 2)][i % 2 ? 'b' : 'a'] = w;
 }
 
 function eventWithTeams(e) {
   const regs = db.prepare('SELECT team, user_id FROM registrations WHERE event_id = ? ORDER BY id').all(e.id);
-  return { ...e, teams: regs.map(r => r.team), registrations: regs };
+  return { ...e, bracket: e.bracket ? JSON.parse(e.bracket) : null, teams: regs.map(r => r.team), registrations: regs };
+}
+const getEvent = id => {
+  const e = db.prepare('SELECT * FROM events WHERE id = ?').get(id);
+  return e ? eventWithTeams(e) : null;
+};
+const saveBracket = (id, rounds) =>
+  db.prepare('UPDATE events SET bracket = ? WHERE id = ?').run(rounds ? JSON.stringify(rounds) : null, id);
+
+/* ---------- Validation ---------- */
+const today = () => new Date().toISOString().slice(0, 10);
+function validateEvent({ name, sport, date, location, max }) {
+  if (!name?.trim() || !sport || !date || !location?.trim() || !max) return 'Fill in all fields';
+  if (name.trim().length > 50) return 'Name is too long (max 50 characters)';
+  if (!SPORTS.includes(sport)) return 'Unknown sport';
+  const n = Number(max);
+  if (!Number.isInteger(n) || n < 2 || n > 64) return 'Max teams must be a whole number from 2 to 64';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(new Date(date))) return 'Date is not valid';
+  if (date < today()) return 'Date cannot be in the past';
+  return '';
+}
+
+/* ---------- Seed data ---------- */
+if (db.prepare('SELECT COUNT(*) AS n FROM events').get().n === 0) {
+  // Demo organizer owns the seed tournaments, so their brackets can be managed in a demo.
+  const { lastInsertRowid: orgId } = db.prepare('INSERT INTO users (name, email, password) VALUES (?, ?, ?)')
+    .run('Demo Organizer', 'organizer@teamup.sport', hashPassword('teamup123'));
+  const seed = [
+    ['Campus Basketball Cup', 'Basketball', '2026-12-18', 'Almaty Sports Arena', 8, 'Annual university basketball cup. 5v5, FIBA rules.',
+      ['North Stars', 'Falcons', 'Wildcats', 'Titans', 'Raptors', 'Wolves', 'Eagles']],
+    ['Almaty Amateur League', 'Football', '2026-12-12', 'Central Football Field', 8, 'Weekend 7-a-side league for amateur teams.',
+      ['FC Steppe', 'Red Lions', 'Atlas', 'Dynamo', 'Kairat Fans', 'Blue Hawks', 'Sunrise', 'Old Boys']],
+    ['Weekend Volleyball Open', 'Volleyball', '2026-12-20', 'University Sports Hall', 16, 'Mixed teams welcome. Best of 3 sets.',
+      ['Spikers', 'Net Ninjas', 'Block Party', 'Aces', 'Sky High', 'Dig Deep']],
+    ['Doubles Tennis Day', 'Tennis', '2027-01-10', 'City Tennis Club', 4, 'One-day doubles knockout.', ['Kim / Lee', 'Smith / Ono']],
+  ];
+  const addEvent = db.prepare('INSERT INTO events (name, sport, date, location, max, description, owner_id) VALUES (?, ?, ?, ?, ?, ?, ?)');
+  const addTeam = db.prepare('INSERT INTO registrations (event_id, team) VALUES (?, ?)');
+  for (const [name, sport, date, location, max, description, teams] of seed) {
+    const { lastInsertRowid } = addEvent.run(name, sport, date, location, max, description, orgId);
+    teams.forEach(t => addTeam.run(lastInsertRowid, t));
+    // Show a bracket on the home page from the start (first seed event).
+    if (name === 'Campus Basketball Cup') saveBracket(lastInsertRowid, makeBracket(teams));
+  }
 }
 
 /* ---------- HTTP helpers ---------- */
@@ -85,7 +165,10 @@ function send(res, status, data) {
 }
 async function readBody(req) {
   let body = '';
-  for await (const chunk of req) body += chunk;
+  for await (const chunk of req) {
+    body += chunk;
+    if (body.length > 100_000) return {};
+  }
   try { return JSON.parse(body || '{}'); } catch { return {}; }
 }
 
@@ -93,7 +176,7 @@ async function readBody(req) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
   const path = url.pathname;
-  const m = path.match(/^\/api\/events\/(\d+)(\/join)?$/);
+  const m = path.match(/^\/api\/events\/(\d+)(?:\/(join|bracket|result))?$/);
 
   try {
     // Frontend
@@ -101,21 +184,27 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
       return res.end(fs.readFileSync('teamup.html'));
     }
+    if (req.method === 'GET' && path === '/teamup.css') {
+      res.writeHead(200, { 'Content-Type': 'text/css; charset=utf-8' });
+      return res.end(fs.readFileSync('teamup.css'));
+    }
 
     // POST /api/register
     if (req.method === 'POST' && path === '/api/register') {
       const { name, email, password } = await readBody(req);
-      if (!name || !email || !password) return send(res, 400, { error: 'Name, email and password are required' });
-      if (password.length < 4) return send(res, 400, { error: 'Password must be at least 4 characters' });
-      if (db.prepare('SELECT id FROM users WHERE email = ?').get(email)) return send(res, 409, { error: 'Email already registered' });
-      const { lastInsertRowid } = db.prepare('INSERT INTO users (name, email, password) VALUES (?, ?, ?)').run(name, email, hashPassword(password));
-      return send(res, 201, { token: createSession(lastInsertRowid), user: { id: Number(lastInsertRowid), name, email } });
+      if (!name?.trim() || !email?.trim() || !password) return send(res, 400, { error: 'Name, email and password are required' });
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return send(res, 400, { error: 'Email is not valid' });
+      if (password.length < 8) return send(res, 400, { error: 'Password must be at least 8 characters' });
+      if (db.prepare('SELECT id FROM users WHERE email = ?').get(email.trim())) return send(res, 409, { error: 'Email already registered' });
+      const { lastInsertRowid } = db.prepare('INSERT INTO users (name, email, password) VALUES (?, ?, ?)')
+        .run(name.trim(), email.trim(), hashPassword(password));
+      return send(res, 201, { token: createSession(lastInsertRowid), user: { id: Number(lastInsertRowid), name: name.trim(), email: email.trim() } });
     }
 
     // POST /api/login
     if (req.method === 'POST' && path === '/api/login') {
       const { email, password } = await readBody(req);
-      const user = db.prepare('SELECT * FROM users WHERE email = ?').get(email || '');
+      const user = db.prepare('SELECT * FROM users WHERE email = ?').get((email || '').trim());
       if (!user || !checkPassword(password || '', user.password)) return send(res, 401, { error: 'Invalid email or password' });
       return send(res, 200, { token: createSession(user.id), user: { id: user.id, name: user.name, email: user.email } });
     }
@@ -133,6 +222,23 @@ const server = http.createServer(async (req, res) => {
       return user ? send(res, 200, user) : send(res, 401, { error: 'Not logged in' });
     }
 
+    // PUT /api/profile  (auth) - sport, level, availability, role, listed
+    if (req.method === 'PUT' && path === '/api/profile') {
+      const user = currentUser(req);
+      if (!user) return send(res, 401, { error: 'Log in first' });
+      const { sport, level, availability, role = '', listed } = await readBody(req);
+      if (!SPORTS.includes(sport) || !LEVELS.includes(level) || !TIMES.includes(availability)) return send(res, 400, { error: 'Choose sport, level and availability' });
+      db.prepare('UPDATE users SET sport = ?, level = ?, availability = ?, role = ?, listed = ? WHERE id = ?')
+        .run(sport, level, availability, String(role).trim().slice(0, 40), listed ? 1 : 0, user.id);
+      return send(res, 200, currentUser(req));
+    }
+
+    // GET /api/players - users who chose "show me in player search"
+    if (req.method === 'GET' && path === '/api/players') {
+      const rows = db.prepare('SELECT id, name, sport, level, availability, role FROM users WHERE listed = 1 ORDER BY id DESC').all();
+      return send(res, 200, rows.map(r => ({ ...r, type: 'Player' })));
+    }
+
     // GET /api/events
     if (req.method === 'GET' && path === '/api/events') {
       const events = db.prepare('SELECT * FROM events ORDER BY id DESC').all();
@@ -143,33 +249,83 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && path === '/api/events') {
       const user = currentUser(req);
       if (!user) return send(res, 401, { error: 'Log in first' });
-      const { name, sport, date, location, max, description = '' } = await readBody(req);
-      if (!name || !sport || !date || !location || !max) return send(res, 400, { error: 'Fill in all fields' });
+      const body = await readBody(req);
+      const error = validateEvent(body);
+      if (error) return send(res, 400, { error });
+      const { name, sport, date, location, max, description = '' } = body;
       const { lastInsertRowid } = db.prepare('INSERT INTO events (name, sport, date, location, max, description, owner_id) VALUES (?, ?, ?, ?, ?, ?, ?)')
-        .run(name, sport, date, location, Number(max), description, user.id);
-      return send(res, 201, eventWithTeams(db.prepare('SELECT * FROM events WHERE id = ?').get(lastInsertRowid)));
+        .run(name.trim(), sport, date, location.trim(), Number(max), String(description).slice(0, 1000), user.id);
+      return send(res, 201, getEvent(lastInsertRowid));
     }
 
-    // GET /api/events/:id
-    if (req.method === 'GET' && m && !m[2]) {
-      const event = db.prepare('SELECT * FROM events WHERE id = ?').get(m[1]);
-      return event ? send(res, 200, eventWithTeams(event)) : send(res, 404, { error: 'Event not found' });
-    }
+    if (m) {
+      const [, id, action] = m;
+      const event = getEvent(id);
+      if (!event) return send(res, 404, { error: 'Event not found' });
 
-    // POST /api/events/:id/join  (auth)
-    if (req.method === 'POST' && m && m[2]) {
+      // GET /api/events/:id
+      if (req.method === 'GET' && !action) return send(res, 200, event);
+
       const user = currentUser(req);
       if (!user) return send(res, 401, { error: 'Log in first' });
-      const event = db.prepare('SELECT * FROM events WHERE id = ?').get(m[1]);
-      if (!event) return send(res, 404, { error: 'Event not found' });
-      const { team } = await readBody(req);
-      if (!team || !team.trim()) return send(res, 400, { error: 'Team name is required' });
-      const e = eventWithTeams(event);
-      if (e.teams.length >= e.max) return send(res, 400, { error: 'Event is full' });
-      if (e.registrations.some(r => r.user_id === user.id)) return send(res, 409, { error: 'You are already registered' });
-      if (e.teams.some(t => t.toLowerCase() === team.trim().toLowerCase())) return send(res, 409, { error: 'Team name already taken' });
-      db.prepare('INSERT INTO registrations (event_id, user_id, team) VALUES (?, ?, ?)').run(event.id, user.id, team.trim());
-      return send(res, 201, eventWithTeams(event));
+      const isOwner = event.owner_id === user.id;
+
+      // DELETE /api/events/:id  (owner)
+      if (req.method === 'DELETE' && !action) {
+        if (!isOwner) return send(res, 403, { error: 'Only the organizer can delete this tournament' });
+        db.prepare('DELETE FROM registrations WHERE event_id = ?').run(id);
+        db.prepare('DELETE FROM events WHERE id = ?').run(id);
+        return send(res, 200, { ok: true });
+      }
+
+      // POST /api/events/:id/join
+      if (req.method === 'POST' && action === 'join') {
+        const { team } = await readBody(req);
+        if (!team || !team.trim()) return send(res, 400, { error: 'Team name is required' });
+        if (team.trim().length > 30) return send(res, 400, { error: 'Team name is too long (max 30 characters)' });
+        if (event.bracket) return send(res, 400, { error: 'Registration is closed, the bracket is already generated' });
+        if (event.teams.length >= event.max) return send(res, 400, { error: 'Event is full' });
+        if (event.registrations.some(r => r.user_id === user.id)) return send(res, 409, { error: 'You are already registered' });
+        if (event.teams.some(t => t.toLowerCase() === team.trim().toLowerCase())) return send(res, 409, { error: 'Team name already taken' });
+        db.prepare('INSERT INTO registrations (event_id, user_id, team) VALUES (?, ?, ?)').run(event.id, user.id, team.trim());
+        return send(res, 201, getEvent(id));
+      }
+
+      // Bracket actions are for the organizer only.
+      if (action === 'bracket' || action === 'result') {
+        if (!isOwner) return send(res, 403, { error: 'Only the organizer can manage the bracket' });
+      }
+
+      // POST /api/events/:id/bracket - generate
+      if (req.method === 'POST' && action === 'bracket') {
+        if (event.bracket) return send(res, 409, { error: 'Bracket already exists' });
+        if (event.teams.length < 2) return send(res, 400, { error: 'Need at least 2 teams' });
+        saveBracket(id, makeBracket(event.teams));
+        return send(res, 201, getEvent(id));
+      }
+
+      // DELETE /api/events/:id/bracket - reset
+      if (req.method === 'DELETE' && action === 'bracket') {
+        saveBracket(id, null);
+        return send(res, 200, getEvent(id));
+      }
+
+      // POST /api/events/:id/result  { r, i, sa, sb }
+      if (req.method === 'POST' && action === 'result') {
+        const rounds = event.bracket;
+        if (!rounds) return send(res, 400, { error: 'Generate the bracket first' });
+        const { r, i, sa, sb } = await readBody(req);
+        const match = rounds[r]?.[i];
+        if (!match) return send(res, 400, { error: 'Match not found' });
+        if (!match.a || !match.b || match.w) return send(res, 400, { error: 'This match cannot be played now' });
+        if (!/^\d{1,3}$/.test(String(sa)) || !/^\d{1,3}$/.test(String(sb))) return send(res, 400, { error: 'Enter both scores' });
+        if (Number(sa) === Number(sb)) return send(res, 400, { error: 'No draws in knockout' });
+        match.sa = String(sa);
+        match.sb = String(sb);
+        setWinner(rounds, r, i, Number(sa) > Number(sb) ? match.a : match.b);
+        saveBracket(id, rounds);
+        return send(res, 200, getEvent(id));
+      }
     }
 
     send(res, 404, { error: 'Not found' });

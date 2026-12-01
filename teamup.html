@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>TeamUp — Sports Community Platform</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/teamup.css" />
   <style>
     .inp { width:100%; border-radius:.75rem; border:1px solid rgb(255 255 255 / .1); background:rgb(15 23 42); padding:.7rem 1rem; font-size:.875rem; color:#fff; outline:none; }
     .inp:focus { border-color:rgb(163 230 53 / .6); }
@@ -102,7 +102,7 @@ async function api(path, method = 'GET', body) {
 }
 function setToken(t) { token = t; t ? localStorage.setItem('teamup_token', t) : localStorage.removeItem('teamup_token'); }
 
-/* ---------- Local data (player search, brackets, profile prefs) ---------- */
+/* ---------- Demo data for player search ---------- */
 const SPORTS = ['Basketball', 'Football', 'Volleyball', 'Tennis', 'Esports'];
 const LEVELS = ['Beginner', 'Intermediate', 'Advanced'];
 const GRAD = { Basketball: 'from-lime-400/20', Football: 'from-orange-400/20', Volleyball: 'from-blue-400/20', Tennis: 'from-pink-400/20', Esports: 'from-purple-400/20' };
@@ -119,13 +119,10 @@ const seed = {
     { name: 'Net Ninjas', sport: 'Volleyball', level: 'Advanced', availability: 'Weekends', role: 'Looking for a setter', type: 'Team' },
     { name: 'Pixel Squad', sport: 'Esports', level: 'Intermediate', availability: 'Evenings', role: 'Looking for 1 player', type: 'Team' },
   ],
-  brackets: {},
-  profile: { sport: 'Basketball', level: 'Intermediate', availability: 'Weekends', listed: false },
 };
-
-let db = load();
-function load() { try { return JSON.parse(localStorage.getItem('teamup_local')) || structuredClone(seed); } catch { return structuredClone(seed); } }
-function save() { try { localStorage.setItem('teamup_local', JSON.stringify(db)); } catch {} }
+// Demo players and teams. Real users who tick "Show me in player search" come from /api/players.
+const db = structuredClone(seed);
+let players = [];
 
 /* ---------- Helpers ---------- */
 const $ = s => document.querySelector(s);
@@ -134,7 +131,7 @@ const fmtDate = d => new Date(d + 'T00:00').toLocaleDateString('en-US', { month:
 const findT = id => events.find(t => t.id == id);
 function toast(msg) { const el = $('#toast'); el.textContent = msg; el.style.opacity = 1; clearTimeout(el._t); el._t = setTimeout(() => el.style.opacity = 0, 2200); }
 function status(t) {
-  const b = db.brackets[t.id];
+  const b = t.bracket;
   if (b && champion(b)) return ['Finished', 'bg-white/10 text-slate-300'];
   if (b) return ['Ongoing', 'bg-orange-400/15 text-orange-300'];
   if (t.teams.length >= t.max) return ['Full', 'bg-orange-400/15 text-orange-300'];
@@ -147,31 +144,14 @@ const head = (kicker, title, sub = '') => `
   ${sub ? `<p class="mt-4 max-w-2xl text-lg leading-8 text-slate-400">${sub}</p>` : ''}`;
 const wrap = html => `<section><div class="mx-auto max-w-7xl px-6 py-16 lg:px-8">${html}</div></section>`;
 
-/* ---------- Bracket logic (single elimination) ---------- */
-function makeBracket(teams) {
-  let size = 2; while (size < teams.length) size *= 2;
-  const list = [...teams].sort(() => Math.random() - .5);
-  while (list.length < size) list.push(null); // byes
-  const rounds = [];
-  let first = [];
-  for (let i = 0; i < size / 2; i++) first.push({ a: list[i], b: list[size - 1 - i], sa: '', sb: '', w: null });
-  rounds.push(first);
-  for (let n = size / 4; n >= 1; n /= 2) rounds.push(Array.from({ length: n }, () => ({ a: null, b: null, sa: '', sb: '', w: null })));
-  // auto-advance byes
-  first.forEach((m, i) => { if (m.a && !m.b) setWinner(rounds, 0, i, m.a); });
-  return rounds;
-}
-function setWinner(rounds, r, i, w) {
-  rounds[r][i].w = w;
-  if (r + 1 < rounds.length) rounds[r + 1][Math.floor(i / 2)][i % 2 ? 'b' : 'a'] = w;
-}
+/* ---------- Bracket view (bracket is generated and stored by the server) ---------- */
 const champion = rounds => rounds[rounds.length - 1][0].w;
 const roundName = (r, total) => total - r === 1 ? 'Final' : total - r === 2 ? 'Semifinals' : total - r === 3 ? 'Quarterfinals' : `Round ${r + 1}`;
 
 function bracketHTML(t, editable) {
-  const rounds = db.brackets[t.id];
+  const rounds = t.bracket;
   if (!rounds) return `<div class="rounded-2xl border border-dashed border-white/10 p-10 text-center text-slate-500">
-      Bracket not generated yet. ${editable ? 'Need at least 2 teams.' : ''}</div>`;
+      Bracket not generated yet.${editable ? ' Need at least 2 teams.' : ''}</div>`;
   const champ = champion(rounds);
   return `
   <div class="overflow-x-auto pb-2">
@@ -184,7 +164,7 @@ function bracketHTML(t, editable) {
             const ready = m.a && m.b && !m.w;
             const line = (team, key, s) => `
               <div class="flex items-center justify-between gap-2 text-sm ${m.w && m.w === team ? 'font-bold text-white' : 'text-slate-400'}">
-                <span class="truncate">${team ? esc(team) : (m.w || r ? 'TBD' : 'BYE')}</span>
+                <span class="truncate">${team ? esc(team) : (r ? 'TBD' : 'BYE')}</span>
                 ${editable && ready ? `<input class="score" data-r="${r}" data-i="${i}" data-k="${key}" inputmode="numeric" value="${s}">`
                   : `<span>${s !== '' ? s : '—'}</span>`}
               </div>`;
@@ -344,6 +324,7 @@ const pages = {
     const [label, cls] = status(t);
     const mine = user && t.registrations.find(r => r.user_id === user.id);
     const open = label === 'Registration Open';
+    const owner = user && t.owner_id === user.id;
     return wrap(`
       <a href="#/tournaments" class="text-sm font-bold text-slate-400 hover:text-white">← Back to catalog</a>
       <div class="mt-6 overflow-hidden rounded-3xl border border-white/10 bg-slate-900">
@@ -388,13 +369,14 @@ const pages = {
         <div class="rounded-2xl border border-white/10 bg-slate-900 p-6 lg:col-span-2">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 class="text-lg font-bold">Bracket</h2>
-            <div class="flex gap-2">
-              ${db.brackets[t.id] ? `<button id="reset-br" class="btn-ghost !px-4 !py-2">Reset</button>`
+            ${owner ? `<div class="flex gap-2">
+              ${t.bracket ? `<button id="reset-br" class="btn-ghost !px-4 !py-2">Reset</button>`
                 : `<button id="gen-br" class="btn-primary !px-4 !py-2" ${t.teams.length < 2 ? 'disabled' : ''}>Generate bracket</button>`}
-            </div>
+              <button id="del-t" class="btn-ghost !px-4 !py-2 !text-red-300">Delete</button>
+            </div>` : ''}
           </div>
-          <p class="mt-1 text-sm text-slate-500">${db.brackets[t.id] ? 'Enter scores to advance winners.' : 'Generating closes registration.'}</p>
-          <div class="mt-6">${bracketHTML(t, true)}</div>
+          <p class="mt-1 text-sm text-slate-500">${owner ? (t.bracket ? 'Enter scores to advance winners.' : 'Generating closes registration.') : 'Only the organizer can enter results. Everyone sees the same bracket.'}</p>
+          <div class="mt-6">${bracketHTML(t, owner)}</div>
         </div>
       </div>`);
   },
@@ -408,7 +390,7 @@ const pages = {
           <div><label class="lbl">Tournament name</label><input name="name" class="inp" required maxlength="50" placeholder="e.g. Spring Futsal Cup"></div>
           <div class="grid gap-5 sm:grid-cols-2">
             <div><label class="lbl">Sport</label><select name="sport" class="inp">${options(SPORTS)}</select></div>
-            <div><label class="lbl">Max teams</label><select name="max" class="inp">${options(['4', '8', '16'], '8')}</select></div>
+            <div><label class="lbl">Max teams</label><select name="max" class="inp">${options(['4', '8', '16', '32', '64'], '8')}</select></div>
             <div><label class="lbl">Date</label><input name="date" type="date" class="inp" required></div>
             <div><label class="lbl">Location</label><input name="location" class="inp" required placeholder="Venue / address"></div>
           </div>
@@ -447,7 +429,7 @@ const pages = {
       <div class="mt-16 max-w-3xl">
         <h2 class="text-2xl font-black">FAQ</h2>
         <div class="mt-6 space-y-3">
-          ${[['Is TeamUp free?', 'Yes, for amateur communities.'], ['How are brackets generated?', 'Single elimination, randomly seeded. Byes are added automatically when the team count is not a power of two.'], ['Can I edit results?', 'Organizers can reset the bracket and enter results again.']]
+          ${[['Is TeamUp free?', 'Yes, for amateur communities.'], ['How are brackets generated?', 'Single elimination, seeded in registration order. Byes go to the first seeds automatically when the team count is not a power of two.'], ['Can I edit results?', 'Organizers can reset the bracket and enter results again.']]
             .map(([q, a]) => `<details class="rounded-xl border border-white/10 bg-slate-900 p-5"><summary class="cursor-pointer font-bold">${q}</summary><p class="mt-3 text-slate-400">${a}</p></details>`).join('')}
         </div>
       </div>`);
@@ -458,7 +440,7 @@ const pages = {
 
   profile() {
     if (!user) return authGate('see your profile');
-    const u = { ...user, ...db.profile };
+    const u = user;
     const mine = events.filter(t => t.owner_id === u.id || t.registrations.some(r => r.user_id === u.id));
     return wrap(`
       <div class="grid gap-8 lg:grid-cols-3">
@@ -498,7 +480,7 @@ function authForm(mode) {
         <form id="auth-form" data-mode="${mode}" class="mt-8 space-y-4">
           ${signup ? '<div><label class="lbl">Name</label><input name="name" class="inp" required></div>' : ''}
           <div><label class="lbl">Email</label><input name="email" type="email" class="inp" required></div>
-          <div><label class="lbl">Password</label><input name="password" type="password" minlength="4" class="inp" required></div>
+          <div><label class="lbl">Password</label><input name="password" type="password" minlength="${signup ? 8 : 1}" class="inp" required placeholder="${signup ? 'At least 8 characters' : ''}"></div>
           <button class="btn-primary w-full">${signup ? 'Sign Up' : 'Log In'}</button>
         </form>
         <p class="mt-6 text-center text-sm text-slate-400">${signup ? 'Already have an account? <a href="#/login" class="font-bold text-lime-400">Log in</a>' : 'No account? <a href="#/signup" class="font-bold text-lime-400">Sign up</a>'}</p>
@@ -534,19 +516,24 @@ const after = {
         .then(() => { toast(`${name} joined!`); route(); })
         .catch(err => toast(err.message));
     });
-    $('#gen-br')?.addEventListener('click', () => { db.brackets[t.id] = makeBracket(t.teams); save(); toast('Bracket generated'); route(); });
-    $('#reset-br')?.addEventListener('click', () => { if (confirm('Reset bracket and all results?')) { delete db.brackets[t.id]; save(); route(); } });
+    $('#gen-br')?.addEventListener('click', () =>
+      api(`/events/${t.id}/bracket`, 'POST').then(() => { toast('Bracket generated'); route(); }).catch(err => toast(err.message)));
+    $('#reset-br')?.addEventListener('click', () => {
+      if (confirm('Reset bracket and all results?')) api(`/events/${t.id}/bracket`, 'DELETE').then(route).catch(err => toast(err.message));
+    });
+    $('#del-t')?.addEventListener('click', () => {
+      if (confirm('Delete this tournament for everyone?'))
+        api(`/events/${t.id}`, 'DELETE').then(() => { toast('Tournament deleted'); location.hash = '#/tournaments'; }).catch(err => toast(err.message));
+    });
     document.querySelectorAll('[data-save]').forEach(btn => btn.addEventListener('click', () => {
       const [r, i] = btn.dataset.save.split('-').map(Number);
-      const rounds = db.brackets[t.id], m = rounds[r][i];
       const sa = document.querySelector(`[data-r="${r}"][data-i="${i}"][data-k="sa"]`).value.trim();
       const sb = document.querySelector(`[data-r="${r}"][data-i="${i}"][data-k="sb"]`).value.trim();
       if (!/^\d+$/.test(sa) || !/^\d+$/.test(sb)) return toast('Enter both scores');
       if (+sa === +sb) return toast('No draws in knockout');
-      m.sa = sa; m.sb = sb;
-      setWinner(rounds, r, i, +sa > +sb ? m.a : m.b);
-      save(); route();
-      if (champion(rounds)) toast(`🏆 ${champion(rounds)} wins!`);
+      api(`/events/${t.id}/result`, 'POST', { r, i, sa, sb })
+        .then(ev => { route(); const c = champion(ev.bracket); if (c) toast(`🏆 ${c} wins!`); })
+        .catch(err => toast(err.message));
     }));
   },
 
@@ -565,9 +552,8 @@ const after = {
   search() {
     const draw = () => {
       const q = $('#s-q').value.toLowerCase(), ty = $('#s-type').value, sp = $('#s-sport').value, lv = $('#s-level').value, av = $('#s-av').value;
-      const all = [...db.players];
-      const me = db.profile;
-      if (user && me.listed) all.unshift({ name: user.name + ' (you)', sport: me.sport, level: me.level, availability: me.availability, role: me.role || '', type: 'Player' });
+      const real = players.map(p => (user && p.id === user.id ? { ...p, name: p.name + ' (you)' } : p));
+      const all = [...real, ...db.players];
       const list = all.filter(p => (!q || p.name.toLowerCase().includes(q)) && (!ty || p.type === ty) && (!sp || p.sport === sp) && (!lv || p.level === lv) && (!av || p.availability === av));
       $('#s-count').textContent = `${list.length} result${list.length === 1 ? '' : 's'}`;
       $('#s-list').innerHTML = list.map(p => `
@@ -598,7 +584,9 @@ const after = {
     $('#profile-form')?.addEventListener('submit', e => {
       e.preventDefault();
       const d = Object.fromEntries(new FormData(e.target));
-      Object.assign(db.profile, d, { listed: !!d.listed }); save(); toast('Profile saved');
+      api('/profile', 'PUT', { ...d, listed: !!d.listed })
+        .then(u => { user = u; toast('Profile saved'); })
+        .catch(err => toast(err.message));
     });
     $('#logout')?.addEventListener('click', async () => {
       await api('/logout', 'POST').catch(() => {});
@@ -613,7 +601,7 @@ function authAfter() {
     const d = Object.fromEntries(new FormData(e.target));
     const path = e.target.dataset.mode === 'signup' ? '/register' : '/login';
     api(path, 'POST', d)
-      .then(res => { setToken(res.token); user = res.user; toast(`Welcome, ${user.name}!`); location.hash = '#/tournaments'; })
+      .then(async res => { setToken(res.token); user = await api('/me'); toast(`Welcome, ${user.name}!`); location.hash = '#/tournaments'; })
       .catch(err => toast(err.message));
   });
 }
@@ -629,9 +617,8 @@ function renderAuth() {
 async function route() {
   const [name = '', arg] = location.hash.replace(/^#\/?/, '').split('/');
   try { events = await api('/events'); } catch { events = []; toast('Server is not running: node server.js'); }
-  const demo = findT(1);
-  if (demo && !db.brackets[1]) { db.brackets[1] = makeBracket(demo.teams); save(); }
   const page = name === '' ? 'home' : name;
+  if (page === 'search') players = await api('/players').catch(() => []);
   const fn = pages[page] || pages.notfound;
   $('#app').innerHTML = fn(arg);
   after[page]?.(arg);
