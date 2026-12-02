@@ -3,86 +3,45 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TeamUp — Sports Community Platform</title>
+  <title>TeamUp: local tournaments, brackets and teammates</title>
   <link rel="stylesheet" href="/teamup.css" />
-  <style>
-    .inp { width:100%; border-radius:.75rem; border:1px solid rgb(255 255 255 / .1); background:rgb(15 23 42); padding:.7rem 1rem; font-size:.875rem; color:#fff; outline:none; }
-    .inp:focus { border-color:rgb(163 230 53 / .6); }
-    .lbl { display:block; margin-bottom:.4rem; font-size:.75rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:rgb(148 163 184); }
-    .btn-primary { border-radius:.75rem; background:#a3e635; padding:.75rem 1.5rem; font-size:.875rem; font-weight:800; color:#020617; text-align:center; transition:.15s; }
-    .btn-primary:hover { background:#bef264; }
-    .btn-ghost { border-radius:.75rem; border:1px solid rgb(255 255 255 / .2); background:rgb(255 255 255 / .05); padding:.75rem 1.5rem; font-size:.875rem; font-weight:700; color:#fff; text-align:center; transition:.15s; }
-    .btn-ghost:hover { background:rgb(255 255 255 / .1); }
-    .nav-link.active { color:#a3e635; }
-    .score { width:3rem; border-radius:.5rem; border:1px solid rgb(255 255 255 / .1); background:rgb(2 6 23); padding:.15rem .3rem; text-align:center; font-size:.8rem; }
-  </style>
 </head>
 
-<body class="bg-slate-950 text-white antialiased">
+<body>
 
-  <header class="sticky top-0 z-30 border-b border-white/10 bg-slate-950/90 backdrop-blur">
-    <nav class="mx-auto flex max-w-7xl items-center justify-between px-6 py-5 lg:px-8">
-      <a href="#/" class="flex items-center gap-2">
-        <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-lime-400 text-lg font-black text-slate-950">T</div>
-        <span class="text-2xl font-extrabold tracking-tight">TeamUp</span>
-      </a>
-
-      <div class="hidden items-center gap-8 md:flex">
-        <a href="#/tournaments" data-nav="tournaments" class="nav-link text-sm font-medium text-slate-300 transition hover:text-white">Tournaments</a>
-        <a href="#/search" data-nav="search" class="nav-link text-sm font-medium text-slate-300 transition hover:text-white">Find Players & Teams</a>
-        <a href="#/create" data-nav="create" class="nav-link text-sm font-medium text-slate-300 transition hover:text-white">Create</a>
-        <a href="#/about" data-nav="about" class="nav-link text-sm font-medium text-slate-300 transition hover:text-white">About</a>
-      </div>
-
-      <div id="auth-area" class="flex items-center gap-3"></div>
-    </nav>
-    <!-- mobile nav -->
-    <div class="flex justify-around border-t border-white/10 py-3 text-sm md:hidden">
-      <a href="#/tournaments" data-nav="tournaments" class="nav-link text-slate-300">Tournaments</a>
-      <a href="#/search" data-nav="search" class="nav-link text-slate-300">Search</a>
-      <a href="#/create" data-nav="create" class="nav-link text-slate-300">Create</a>
-      <a href="#/about" data-nav="about" class="nav-link text-slate-300">About</a>
+  <header class="top">
+    <div class="wrap">
+      <a href="#/" class="brand"><b>Team<i>Up</i></b></a>
+      <nav class="nav">
+        <a href="#/tournaments" data-nav="tournaments">Tournaments</a>
+        <a href="#/search" data-nav="search">Players &amp; teams</a>
+        <a href="#/create" data-nav="create">New tournament</a>
+        <a href="#/about" data-nav="about">About</a>
+      </nav>
+      <div id="auth-area" class="auth"></div>
     </div>
+    <nav class="nav-m">
+      <a href="#/tournaments" data-nav="tournaments">Tournaments</a>
+      <a href="#/search" data-nav="search">Players</a>
+      <a href="#/create" data-nav="create">New</a>
+      <a href="#/about" data-nav="about">About</a>
+    </nav>
   </header>
 
   <main id="app"></main>
 
-  <footer class="border-t border-white/10 bg-slate-950">
-    <div class="mx-auto max-w-7xl px-6 py-12 lg:px-8">
-      <div class="grid gap-10 md:grid-cols-4">
-        <div class="md:col-span-2">
-          <div class="flex items-center gap-2">
-            <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-lime-400 font-black text-slate-950">T</div>
-            <span class="text-2xl font-extrabold">TeamUp</span>
-          </div>
-          <p class="mt-4 max-w-md leading-7 text-slate-500">A lightweight sports community platform connecting amateur athletes, team captains, and tournament organizers.</p>
-        </div>
-        <div>
-          <h3 class="text-sm font-bold uppercase tracking-wider text-white">Platform</h3>
-          <div class="mt-4 space-y-3 text-sm text-slate-500">
-            <a href="#/tournaments" class="block hover:text-white">Tournaments</a>
-            <a href="#/search" class="block hover:text-white">Find Players & Teams</a>
-            <a href="#/about" class="block hover:text-white">About TeamUp</a>
-            <a href="#/signup" class="block hover:text-white">Sign Up</a>
-          </div>
-        </div>
-        <div>
-          <h3 class="text-sm font-bold uppercase tracking-wider text-white">Connect</h3>
-          <div class="mt-4 space-y-3 text-sm text-slate-500">
-            <a href="mailto:hello@teamup.sport" class="block hover:text-white">hello@teamup.sport</a>
-            <a href="#" class="block hover:text-white">Instagram</a>
-            <a href="#" class="block hover:text-white">Telegram</a>
-          </div>
-        </div>
-      </div>
-      <div class="mt-12 flex flex-col justify-between gap-4 border-t border-white/10 pt-8 text-sm text-slate-600 sm:flex-row">
-        <p>© 2026 TeamUp. All rights reserved.</p>
-        <p>Built for amateur athletes and local sports communities.</p>
-      </div>
+  <footer class="foot">
+    <div class="wrap">
+      <p>TeamUp · tournaments and teammates for amateur sport · <a href="mailto:hello@teamup.sport">hello@teamup.sport</a></p>
+      <nav>
+        <a href="#/tournaments">Tournaments</a>
+        <a href="#/search">Players &amp; teams</a>
+        <a href="#/about">About</a>
+      </nav>
     </div>
   </footer>
 
-  <div id="toast" class="pointer-events-none fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-xl bg-lime-400 px-5 py-3 text-sm font-bold text-slate-950 opacity-0 transition"></div>
+  <div id="toast" role="status" aria-live="polite"></div>
 
 <script>
 /* ---------- API (backend: node server.js) ---------- */
@@ -105,7 +64,8 @@ function setToken(t) { token = t; t ? localStorage.setItem('teamup_token', t) : 
 /* ---------- Demo data for player search ---------- */
 const SPORTS = ['Basketball', 'Football', 'Volleyball', 'Tennis', 'Esports'];
 const LEVELS = ['Beginner', 'Intermediate', 'Advanced'];
-const GRAD = { Basketball: 'from-lime-400/20', Football: 'from-orange-400/20', Volleyball: 'from-blue-400/20', Tennis: 'from-pink-400/20', Esports: 'from-purple-400/20' };
+const TIMES = ['Mornings', 'Evenings', 'Weekends'];
+const STATUSES = ['Open', 'Full', 'In progress', 'Finished'];
 
 const seed = {
   players: [
@@ -127,310 +87,309 @@ let players = [];
 /* ---------- Helpers ---------- */
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const fmtDate = d => new Date(d + 'T00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+const day = d => new Date(d + 'T00:00');
+const fmtDate = d => day(d).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' });
+const dayNum = d => day(d).getDate();
+const monShort = d => day(d).toLocaleDateString('en-GB', { month: 'short' }) + ' ' + String(day(d).getFullYear()).slice(2);
 const findT = id => events.find(t => t.id == id);
-function toast(msg) { const el = $('#toast'); el.textContent = msg; el.style.opacity = 1; clearTimeout(el._t); el._t = setTimeout(() => el.style.opacity = 0, 2200); }
+function toast(msg) { const el = $('#toast'); el.textContent = msg; el.classList.add('show'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 2600); }
 function status(t) {
   const b = t.bracket;
-  if (b && champion(b)) return ['Finished', 'bg-white/10 text-slate-300'];
-  if (b) return ['Ongoing', 'bg-orange-400/15 text-orange-300'];
-  if (t.teams.length >= t.max) return ['Full', 'bg-orange-400/15 text-orange-300'];
-  return ['Registration Open', 'bg-lime-400/15 text-lime-300'];
+  if (b && champion(b)) return ['Finished', 'st-done'];
+  if (b) return ['In progress', 'st-live'];
+  if (t.teams.length >= t.max) return ['Full', 'st-full'];
+  return ['Open', 'st-open'];
 }
+const statusTag = t => { const [label, cls] = status(t); return `<span class="status ${cls}">${label}</span>`; };
 const options = (arr, sel, all) => (all ? `<option value="">${all}</option>` : '') + arr.map(x => `<option ${x === sel ? 'selected' : ''}>${x}</option>`).join('');
-const head = (kicker, title, sub = '') => `
-  <p class="text-sm font-bold uppercase tracking-widest text-lime-400">${kicker}</p>
-  <h1 class="mt-3 text-4xl font-black tracking-tight sm:text-5xl">${title}</h1>
-  ${sub ? `<p class="mt-4 max-w-2xl text-lg leading-8 text-slate-400">${sub}</p>` : ''}`;
-const wrap = html => `<section><div class="mx-auto max-w-7xl px-6 py-16 lg:px-8">${html}</div></section>`;
+const head = (kicker, title, sub = '', side = '') => `
+  <div class="page-head">
+    <div>
+      <p class="kicker">${kicker}</p>
+      <h1 class="display h1">${title}</h1>
+      ${sub ? `<p class="lead">${sub}</p>` : ''}
+    </div>${side}
+  </div>`;
+const wrap = html => `<div class="wrap page">${html}</div>`;
+const byDate = list => [...list].sort((a, b) => a.date.localeCompare(b.date));
 
 /* ---------- Bracket view (bracket is generated and stored by the server) ---------- */
 const champion = rounds => rounds[rounds.length - 1][0].w;
-const roundName = (r, total) => total - r === 1 ? 'Final' : total - r === 2 ? 'Semifinals' : total - r === 3 ? 'Quarterfinals' : `Round ${r + 1}`;
+const roundName = (r, total) => total - r === 1 ? 'Final' : total - r === 2 ? 'Semi-finals' : total - r === 3 ? 'Quarter-finals' : `Round ${r + 1}`;
 
 function bracketHTML(t, editable) {
   const rounds = t.bracket;
-  if (!rounds) return `<div class="rounded-2xl border border-dashed border-white/10 p-10 text-center text-slate-500">
-      Bracket not generated yet.${editable ? ' Need at least 2 teams.' : ''}</div>`;
+  if (!rounds) return `<div class="no-bracket">No bracket yet.${editable ? ' Generate it once at least 2 teams have signed up.' : ' The organizer will publish it when registration closes.'}</div>`;
   const champ = champion(rounds);
-  return `
-  <div class="overflow-x-auto pb-2">
-    <div class="flex min-w-max gap-6">
-      ${rounds.map((round, r) => `
-        <div class="flex w-56 flex-col">
-          <p class="mb-4 text-xs font-semibold uppercase tracking-wider text-slate-500">${roundName(r, rounds.length)}</p>
-          <div class="flex flex-1 flex-col justify-around gap-4">
-          ${round.map((m, i) => {
-            const ready = m.a && m.b && !m.w;
-            const line = (team, key, s) => `
-              <div class="flex items-center justify-between gap-2 text-sm ${m.w && m.w === team ? 'font-bold text-white' : 'text-slate-400'}">
-                <span class="truncate">${team ? esc(team) : (r ? 'TBD' : 'BYE')}</span>
-                ${editable && ready ? `<input class="score" data-r="${r}" data-i="${i}" data-k="${key}" inputmode="numeric" value="${s}">`
-                  : `<span>${s !== '' ? s : '—'}</span>`}
-              </div>`;
-            return `<div class="rounded-xl border ${ready ? 'border-lime-400/30 bg-lime-400/5' : 'border-white/10 bg-slate-800'} p-3 space-y-2">
-              ${line(m.a, 'sa', m.sa)}${line(m.b, 'sb', m.sb)}
-              ${editable && ready ? `<button data-save="${r}-${i}" class="mt-1 w-full rounded-lg bg-lime-400 py-1.5 text-xs font-extrabold text-slate-950 hover:bg-lime-300">Save result</button>` : ''}
-            </div>`;
-          }).join('')}
-          </div>
+
+  const matchHTML = (m, r, i) => {
+    const ready = editable && m.a && m.b && !m.w;
+    const side = (team, key, s) => {
+      const cls = !team ? 'ph' : m.w ? (m.w === team ? 'win' : 'lose') : '';
+      return `<div class="side ${cls}">
+        <span class="tm">${team ? esc(team) : (r ? 'Winner TBD' : 'Bye')}</span>
+        ${ready ? `<input class="score" data-r="${r}" data-i="${i}" data-k="${key}" inputmode="numeric" maxlength="3" aria-label="Score for ${esc(team)}" value="${s}">`
+          : `<span class="sc">${s !== '' ? s : ''}</span>`}
+      </div>`;
+    };
+    return `<div class="match ${ready ? 'ready' : ''}">
+      ${side(m.a, 'sa', m.sa)}${side(m.b, 'sb', m.sb)}
+      ${ready ? `<button data-save="${r}-${i}" class="save">Save result</button>` : ''}
+    </div>`;
+  };
+
+  const roundHTML = (round, r) => {
+    const pairs = [];
+    for (let i = 0; i < round.length; i += 2) pairs.push(round.slice(i, i + 2).map((m, k) => [m, i + k]));
+    return `<div class="round">
+      <p class="round-name">${roundName(r, rounds.length)}</p>
+      <div class="round-body">
+        ${pairs.map(p => `<div class="pair ${p.length === 2 ? 'two' : ''}">
+          ${p.map(([m, i]) => `<div class="slot">${matchHTML(m, r, i)}</div>`).join('')}
         </div>`).join('')}
-      <div class="flex w-48 flex-col">
-        <p class="mb-4 text-xs font-semibold uppercase tracking-wider text-slate-500">Champion</p>
-        <div class="flex flex-1 items-center">
-          <div class="w-full rounded-xl border ${champ ? 'border-lime-400 bg-lime-400 text-slate-950' : 'border-dashed border-white/10 text-slate-500'} p-4 text-center font-bold">
-            ${champ ? '🏆 ' + esc(champ) : 'Championship'}
-          </div>
-        </div>
+      </div>
+    </div>`;
+  };
+
+  return `
+  <div class="bracket-scroll">
+    <div class="bracket">
+      ${rounds.map(roundHTML).join('')}
+      <div class="round champ-col">
+        <p class="round-name">Champion</p>
+        <div class="round-body"><div class="pair"><div class="slot">
+          <div class="champ ${champ ? '' : 'tbd'}"><p class="kicker">${champ ? 'Winner' : 'Not decided'}</p><b>${champ ? esc(champ) : 'TBD'}</b></div>
+        </div></div></div>
       </div>
     </div>
   </div>`;
 }
 
+/* ---------- Sport artwork: court / pitch markings drawn as SVG ---------- */
+const COURTS = {
+  Basketball: `<rect x="20" y="20" width="360" height="180"/><line x1="200" y1="20" x2="200" y2="200"/><circle cx="200" cy="110" r="28"/><circle cx="200" cy="110" r="9"/>
+    <rect x="20" y="80" width="72" height="60"/><circle cx="92" cy="110" r="28"/><path d="M20 36 H52 A82 82 0 0 1 52 184 H20"/><circle cx="34" cy="110" r="5" class="hot"/>
+    <rect x="308" y="80" width="72" height="60"/><circle cx="308" cy="110" r="28"/><path d="M380 36 H348 A82 82 0 0 0 348 184 H380"/><circle cx="366" cy="110" r="5" class="hot"/>`,
+  Football: `<rect x="20" y="20" width="360" height="180"/><line x1="200" y1="20" x2="200" y2="200"/><circle cx="200" cy="110" r="32"/><circle cx="200" cy="110" r="3" class="dot"/>
+    <rect x="20" y="58" width="56" height="104"/><rect x="20" y="86" width="20" height="48"/><path d="M76 92 A26 26 0 0 1 76 128"/><circle cx="58" cy="110" r="2.5" class="dot"/>
+    <rect x="324" y="58" width="56" height="104"/><rect x="360" y="86" width="20" height="48"/><path d="M324 92 A26 26 0 0 0 324 128"/><circle cx="342" cy="110" r="2.5" class="dot"/>
+    <circle cx="232" cy="80" r="6" class="hot"/>`,
+  Volleyball: `<rect x="56" y="34" width="288" height="152"/><line x1="200" y1="22" x2="200" y2="198" class="net"/><line x1="152" y1="34" x2="152" y2="186"/><line x1="248" y1="34" x2="248" y2="186"/>
+    <line x1="152" y1="34" x2="152" y2="20" stroke-dasharray="3 4"/><line x1="248" y1="186" x2="248" y2="200" stroke-dasharray="3 4"/><circle cx="270" cy="72" r="9" class="hot"/>`,
+  Tennis: `<rect x="20" y="30" width="360" height="160"/><line x1="20" y1="50" x2="380" y2="50"/><line x1="20" y1="170" x2="380" y2="170"/><line x1="200" y1="22" x2="200" y2="198" class="net"/>
+    <line x1="110" y1="50" x2="110" y2="170"/><line x1="290" y1="50" x2="290" y2="170"/><line x1="110" y1="110" x2="290" y2="110"/><line x1="20" y1="110" x2="28" y2="110"/><line x1="372" y1="110" x2="380" y2="110"/>
+    <circle cx="140" cy="80" r="6" class="hot"/>`,
+  Esports: `<rect x="20" y="20" width="360" height="180"/><path d="M40 180 L360 40"/><path d="M40 180 Q60 40 200 40 L360 40" /><path d="M40 180 L200 180 Q340 180 360 40"/>
+    <rect x="28" y="160" width="28" height="28"/><rect x="344" y="32" width="28" height="28"/><circle cx="200" cy="110" r="14"/><circle cx="130" cy="120" r="5" class="hot"/><circle cx="268" cy="96" r="5" class="dot"/>`,
+};
+const art = (sport, cls = '') => `<div class="art art-${COURTS[sport] ? sport : 'Basketball'} ${cls}" aria-hidden="true">
+  <svg viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice">${COURTS[sport] || COURTS.Basketball}</svg></div>`;
+
 /* ---------- Components ---------- */
-function tournamentCard(t) {
-  const [label, cls] = status(t);
-  const canJoin = label === 'Registration Open';
+function tournamentTable(list, emptyText) {
   return `
-  <article class="flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-slate-900 transition hover:border-white/20">
-    <div class="flex h-32 items-end bg-gradient-to-br ${GRAD[t.sport] || 'from-lime-400/20'} via-slate-800 to-slate-900 p-6">
-      <div class="flex w-full items-center justify-between">
-        <span class="rounded-full bg-white/10 px-3 py-1 text-xs font-bold">${t.sport}</span>
-        <span class="rounded-full px-3 py-1 text-xs font-bold ${cls}">${label}</span>
-      </div>
-    </div>
-    <div class="flex flex-1 flex-col p-6">
-      <h3 class="text-xl font-bold">${esc(t.name)}</h3>
-      <div class="mt-5 space-y-3 text-sm text-slate-400">
-        <p>👥 ${t.teams.length} / ${t.max} teams</p>
-        <p>📅 ${fmtDate(t.date)}</p>
-        <p>📍 ${esc(t.location)}</p>
-      </div>
-      <a href="#/tournament/${t.id}" class="mt-auto pt-6"><span class="block ${canJoin ? 'btn-primary' : 'btn-ghost'}">${canJoin ? 'Join Tournament' : 'View Tournament'}</span></a>
-    </div>
-  </article>`;
+  <div class="sheet">
+    <div class="sheet-head"><span>Date</span><span>Tournament</span><span>Sport</span><span>Teams</span><span>Status</span><span></span></div>
+    ${list.map(tournamentRow).join('') || `<p class="empty">${emptyText}</p>`}
+  </div>`;
+}
+function tournamentRow(t) {
+  return `
+  <a class="trow" href="#/tournament/${t.id}">
+    <div class="date"><b>${dayNum(t.date)}</b><span>${monShort(t.date)}</span></div>
+    <div class="main">${art(t.sport, 'thumb')}<div><p class="name">${esc(t.name)}</p><p class="where">${esc(t.location)}</p></div></div>
+    <div class="sport">${t.sport}</div>
+    <div class="capc"><span class="cap">${t.teams.length} / ${t.max}</span><div class="cap-bar"><i style="width:${Math.min(100, t.teams.length / t.max * 100)}%"></i></div></div>
+    <div class="st">${statusTag(t)}</div>
+    <span class="go" aria-hidden="true">→</span>
+  </a>`;
 }
 
 /* ---------- Pages ---------- */
 const pages = {
   home() {
-    const preview = events.slice(0, 3).map(tournamentCard).join('');
-    const demo = findT(1) || events[0];
+    const upcoming = byDate(events).slice(0, 4);
+    const featured = events.find(t => t.bracket && !champion(t.bracket)) || events.find(t => t.bracket);
     return `
-    <section class="overflow-hidden border-b border-white/10">
-      <div class="mx-auto grid max-w-7xl items-center gap-16 px-6 py-20 lg:grid-cols-2 lg:px-8 lg:py-28">
+    <div class="wrap">
+      <section class="hero">
         <div>
-          <div class="mb-6 inline-flex items-center gap-2 rounded-full border border-lime-400/20 bg-lime-400/10 px-4 py-2 text-sm font-semibold text-lime-300">
-            <span class="h-2 w-2 rounded-full bg-lime-400"></span> Built for amateur sports communities
-          </div>
-          <h1 class="max-w-3xl text-5xl font-black leading-[1.05] tracking-tight sm:text-6xl lg:text-7xl">Organize Tournaments & Find Your Team Effortlessly</h1>
-          <p class="mt-7 max-w-2xl text-lg leading-8 text-slate-400">Create tournaments, automatically generate brackets, discover local competitions, and find players or teams that match your sport, skill level, and availability.</p>
-          <div class="mt-9 flex flex-col gap-3 sm:flex-row">
-            <a href="#/create" class="btn-primary">Create Tournament</a>
-            <a href="#/search" class="btn-ghost">Find Team / Player</a>
-          </div>
-          <div class="mt-10 flex flex-wrap gap-x-8 gap-y-3 text-sm text-slate-400">
-            <span class="flex items-center gap-2"><span class="text-lime-400">✓</span> Automated brackets</span>
-            <span class="flex items-center gap-2"><span class="text-lime-400">✓</span> Player & team search</span>
-            <span class="flex items-center gap-2"><span class="text-lime-400">✓</span> Tournament catalog</span>
+          <p class="kicker">For amateur leagues, campus cups and Sunday games</p>
+          <h1 class="display h1" style="margin-top:14px">Run the tournament.<br>Skip the group chat.</h1>
+          <p class="lead">Post your event, collect team sign-ups, generate the bracket and enter scores as games finish. Players see the same table you do, so nobody has to ask what time they play.</p>
+          <div class="row-btns">
+            <a href="#/create" class="btn">Create a tournament</a>
+            <a href="#/tournaments" class="btn line">Browse tournaments</a>
           </div>
         </div>
-        <div class="relative">
-          <div class="absolute -inset-10 rounded-full bg-lime-400/10 blur-3xl"></div>
-          <div class="relative rounded-3xl border border-white/10 bg-slate-900 p-5 shadow-2xl">
-            <div class="flex items-center justify-between border-b border-white/10 pb-5">
-              <div>
-                <p class="text-xs font-semibold uppercase tracking-widest text-lime-400">Tournament Preview</p>
-                <h2 class="mt-1 text-xl font-bold">Campus Basketball Cup</h2>
-              </div>
-              <span class="rounded-full bg-lime-400/10 px-3 py-1 text-xs font-bold text-lime-300">Live</span>
-            </div>
-            <div class="mt-6">${demo ? bracketHTML(demo, false) : ''}</div>
-            <div class="mt-6 flex items-center justify-between rounded-xl bg-slate-800 px-4 py-3">
-              <span class="text-sm text-slate-400">${demo ? demo.teams.length : 0} teams competing</span>
-              <a href="#/tournament/${demo?.id}" class="text-sm font-bold text-lime-400">Open bracket →</a>
-            </div>
-          </div>
+        <div class="next">
+          <div class="next-head"><span class="kicker" style="color:var(--ink)">Coming up</span><a href="#/tournaments" class="link mono">All ${events.length}</a></div>
+          ${upcoming.map(t => `
+            <a class="item" href="#/tournament/${t.id}">
+              <span class="d"><b>${dayNum(t.date)}</b>${monShort(t.date)}</span>
+              <span><p class="n">${esc(t.name)}</p><p class="s">${t.sport} · ${esc(t.location)}</p></span>
+              ${statusTag(t)}
+            </a>`).join('') || '<p class="empty" style="padding:24px 16px">No tournaments yet.</p>'}
         </div>
-      </div>
-    </section>
+      </section>
 
-    <section class="bg-slate-900/60">
-      <div class="mx-auto max-w-7xl px-6 py-20 lg:px-8">
-        <div class="max-w-2xl">${head('Everything in one place', 'Built to make amateur sports easier.', 'TeamUp replaces scattered chats and manual tournament management with simple, structured tools for athletes, captains, and organizers.')}</div>
-        <div class="mt-12 grid gap-6 md:grid-cols-3">
-          ${[['01', 'Tournament Creation & Catalog', 'Create a tournament with the required information and publish it to a browsable catalog where teams can discover upcoming competitions.', '#/tournaments', 'Explore tournaments'],
-             ['02', 'Dynamic Bracket Visualization', 'Generate brackets automatically and keep them updated as match results are entered throughout the tournament.', '#/tournament/1', 'See how it works'],
-             ['03', 'Player & Team Search', 'Find teammates and teams using practical filters such as sport, skill level, and availability.', '#/search', 'Find your team']]
-            .map(([n, t, d, h, l]) => `
-            <article class="rounded-2xl border border-white/10 bg-slate-900 p-7">
-              <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-lime-400 text-xl font-black text-slate-950">${n}</div>
-              <h3 class="mt-6 text-xl font-bold">${t}</h3>
-              <p class="mt-3 leading-7 text-slate-400">${d}</p>
-              <a href="${h}" class="mt-6 inline-block text-sm font-bold text-lime-400">${l} →</a>
-            </article>`).join('')}
+      <section class="sports">
+        ${SPORTS.map(s => { const n = events.filter(t => t.sport === s).length; return `
+          <a href="#/tournaments/${s}" class="sport-tile">${art(s)}<span><b>${s}</b><em>${n} tournament${n === 1 ? '' : 's'}</em></span></a>`; }).join('')}
+      </section>
+
+      ${featured ? `
+      <section class="band">
+        <div class="band-head">
+          <div><p class="kicker">Bracket · ${featured.sport}</p><h2 class="display h2">${esc(featured.name)}</h2></div>
+          <a href="#/tournament/${featured.id}" class="link">Open tournament →</a>
         </div>
-      </div>
-    </section>
+        ${bracketHTML(featured, false)}
+      </section>` : ''}
 
-    <section class="border-b border-white/10">
-      <div class="mx-auto max-w-7xl px-6 py-20 lg:px-8">
-        <div class="grid gap-6 text-center sm:grid-cols-3">
-          ${[['1', 'Create or find', 'Publish a tournament or browse the catalog.'], ['2', 'Register teams', 'Teams join until the spots are filled.'], ['3', 'Play & track', 'Enter scores — the bracket updates itself.']]
-            .map(([n, t, d]) => `<div class="rounded-2xl border border-white/10 p-7">
-              <p class="text-5xl font-black text-lime-400">${n}</p><h3 class="mt-4 text-lg font-bold">${t}</h3><p class="mt-2 text-sm text-slate-400">${d}</p></div>`).join('')}
-        </div>
-      </div>
-    </section>
-
-    <section>
-      <div class="mx-auto max-w-7xl px-6 py-20 lg:px-8">
-        <div class="flex flex-col justify-between gap-6 md:flex-row md:items-end">
-          <div>${head('Join the action', 'Popular & Upcoming Tournaments')}</div>
-          <a href="#/tournaments" class="text-sm font-bold text-lime-400">View all tournaments →</a>
-        </div>
-        <div class="mt-12 grid gap-6 lg:grid-cols-3">${preview}</div>
-      </div>
-    </section>
-
-    <section class="border-y border-white/10 bg-lime-400">
-      <div class="mx-auto flex max-w-7xl flex-col items-start justify-between gap-8 px-6 py-16 lg:flex-row lg:items-center lg:px-8">
+      <section class="roles">
         <div>
-          <h2 class="text-3xl font-black tracking-tight text-slate-950 sm:text-4xl">Ready to team up?</h2>
-          <p class="mt-2 max-w-xl text-slate-800">Create your tournament or find the players and teams you need to get on the field.</p>
+          <p class="kicker">Organizers</p>
+          <h3 class="display h3">Publish, seed, score</h3>
+          <p>Set the date, venue and team limit. When sign-ups close, the bracket is built in registration order. Byes go to the top seeds.</p>
+          <a href="#/create" class="link">New tournament</a>
         </div>
-        <div class="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
-          <a href="#/create" class="rounded-xl bg-slate-950 px-6 py-3.5 text-center text-sm font-bold text-white hover:bg-slate-800">Create Tournament</a>
-          <a href="#/search" class="rounded-xl border border-slate-950/20 px-6 py-3.5 text-center text-sm font-bold text-slate-950 hover:bg-white/20">Find Players</a>
+        <div>
+          <p class="kicker">Captains</p>
+          <h3 class="display h3">Find a cup to enter</h3>
+          <p>Filter by sport and status, register your team in one step and follow results without refreshing a chat.</p>
+          <a href="#/tournaments" class="link">Tournament list</a>
         </div>
-      </div>
-    </section>`;
+        <div>
+          <p class="kicker">Players</p>
+          <h3 class="display h3">Get on a roster</h3>
+          <p>List your sport, level and when you can play. Teams short a player can find you, and you can find them.</p>
+          <a href="#/search" class="link">Players &amp; teams</a>
+        </div>
+      </section>
+    </div>`;
   },
 
   tournaments() {
     return wrap(`
-      ${head('Catalog', 'All Tournaments', 'Browse upcoming and ongoing competitions near you.')}
-      <div class="mt-10 grid gap-3 rounded-2xl border border-white/10 bg-slate-900 p-4 sm:grid-cols-3">
-        <input id="f-q" class="inp" placeholder="Search by name or location…">
-        <select id="f-sport" class="inp">${options(SPORTS, '', 'All sports')}</select>
-        <select id="f-status" class="inp">${options(['Registration Open', 'Full', 'Ongoing', 'Finished'], '', 'Any status')}</select>
+      ${head('Tournaments', 'All tournaments', 'Sorted by date. Pick one to see the teams and the bracket.', '<a href="#/create" class="btn">New tournament</a>')}
+      <div class="filters">
+        <input id="f-q" class="inp" placeholder="Search name or venue" aria-label="Search">
+        <select id="f-sport" class="inp" aria-label="Sport">${options(SPORTS, '', 'All sports')}</select>
+        <select id="f-status" class="inp" aria-label="Status">${options(STATUSES, '', 'Any status')}</select>
       </div>
-      <div id="t-list" class="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3"></div>`);
+      <div id="t-list"></div>`);
   },
 
   tournament(id) {
     const t = findT(id);
     if (!t) return pages.notfound();
-    const [label, cls] = status(t);
+    const [label] = status(t);
     const mine = user && t.registrations.find(r => r.user_id === user.id);
-    const open = label === 'Registration Open';
+    const open = label === 'Open';
     const owner = user && t.owner_id === user.id;
+    const left = t.max - t.teams.length;
     return wrap(`
-      <a href="#/tournaments" class="text-sm font-bold text-slate-400 hover:text-white">← Back to catalog</a>
-      <div class="mt-6 overflow-hidden rounded-3xl border border-white/10 bg-slate-900">
-        <div class="bg-gradient-to-br ${GRAD[t.sport] || 'from-lime-400/20'} via-slate-800 to-slate-900 p-8">
-          <div class="flex flex-wrap gap-2">
-            <span class="rounded-full bg-white/10 px-3 py-1 text-xs font-bold">${t.sport}</span>
-            <span class="rounded-full px-3 py-1 text-xs font-bold ${cls}">${label}</span>
+      <a href="#/tournaments" class="back">← All tournaments</a>
+      ${art(t.sport, 'banner')}
+      <section class="t-head">
+        <div>
+          <div class="t-tags"><span class="kicker">${t.sport}</span>${statusTag(t)}</div>
+          <h1 class="display h1">${esc(t.name)}</h1>
+          <div class="meta">
+            <span><b>${fmtDate(t.date)}</b></span>
+            <span>${esc(t.location)}</span>
           </div>
-          <h1 class="mt-4 text-4xl font-black tracking-tight sm:text-5xl">${esc(t.name)}</h1>
-          <div class="mt-5 flex flex-wrap gap-x-8 gap-y-2 text-sm text-slate-300">
-            <span>📅 ${fmtDate(t.date)}</span><span>📍 ${esc(t.location)}</span><span>👥 ${t.teams.length} / ${t.max} teams</span>
-          </div>
+          <p class="about">${esc(t.description || 'The organizer has not added a description.')}</p>
         </div>
-        <div class="grid gap-8 p-8 lg:grid-cols-3">
-          <div class="lg:col-span-2">
-            <h2 class="text-lg font-bold">About</h2>
-            <p class="mt-2 leading-7 text-slate-400">${esc(t.description || 'No description.')}</p>
-            <div class="mt-4 h-2 overflow-hidden rounded-full bg-slate-800"><div class="h-full bg-lime-400" style="width:${t.teams.length / t.max * 100}%"></div></div>
+        <aside class="box">
+          <p class="cap">${t.teams.length} of ${t.max} teams${open ? ` · ${left} spot${left === 1 ? '' : 's'} left` : ''}</p>
+          <div class="cap-bar"><i style="width:${Math.min(100, t.teams.length / t.max * 100)}%"></i></div>
+          <div style="margin-top:18px">
+          ${mine ? `<h3 class="display h3">You're in</h3><p class="muted">Registered as <b style="color:var(--ink)">${esc(mine.team)}</b>.</p>`
+          : open && !user ? `<h3 class="display h3">Register a team</h3><p class="muted">Log in to sign up your team.</p>
+            <div class="row-btns" style="margin-top:14px"><a href="#/login" class="btn line">Log in</a><a href="#/signup" class="btn">Sign up</a></div>`
+          : open ? `
+            <h3 class="display h3">Register a team</h3>
+            <form id="join-form" class="form">
+              <input name="team" class="inp" placeholder="Team name" required maxlength="30" aria-label="Team name">
+              <button class="btn block">Register team</button>
+            </form>`
+          : `<h3 class="display h3">Registration closed</h3><p class="muted">${t.bracket ? 'The bracket has been drawn.' : 'All spots are taken.'}</p>`}
           </div>
-          <div class="rounded-2xl border border-white/10 bg-slate-950 p-5">
-            ${mine ? `<h3 class="font-bold">You're registered ✓</h3><p class="mt-2 text-sm text-slate-400">Team: <b class="text-white">${esc(mine.team)}</b></p>`
-            : open && !user ? `<h3 class="font-bold">Register your team</h3><p class="mt-2 text-sm text-slate-400">Log in to join this tournament.</p>
-              <div class="mt-4 flex gap-2"><a href="#/login" class="btn-ghost flex-1">Log In</a><a href="#/signup" class="btn-primary flex-1">Sign Up</a></div>`
-            : open ? `
-              <h3 class="font-bold">Register your team</h3>
-              <form id="join-form" class="mt-4 space-y-3">
-                <input name="team" class="inp" placeholder="Team name" required maxlength="30">
-                <button class="btn-primary w-full">Join Tournament</button>
-              </form>` : `<p class="text-sm text-slate-400">Registration is closed.</p>`}
-          </div>
-        </div>
-      </div>
+        </aside>
+      </section>
 
-      <div class="mt-10 grid gap-8 lg:grid-cols-3">
-        <div class="rounded-2xl border border-white/10 bg-slate-900 p-6">
-          <h2 class="text-lg font-bold">Teams (${t.teams.length})</h2>
-          <ul class="mt-4 space-y-2">
-            ${t.teams.map((tm, i) => `<li class="flex items-center gap-3 rounded-xl bg-slate-800 px-4 py-2.5 text-sm">
-              <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-lime-400/15 text-xs font-bold text-lime-300">${i + 1}</span>${esc(tm)}</li>`).join('') || '<li class="text-sm text-slate-500">No teams yet.</li>'}
-          </ul>
+      <section class="t-body">
+        <div>
+          <div class="sec-title"><h2 class="display h3">Teams</h2><span class="mono muted">${t.teams.length}</span></div>
+          <ol class="seeds">
+            ${t.teams.map((tm, i) => `<li><span>${i + 1}</span>${esc(tm)}</li>`).join('') || '<li class="muted">No teams yet.</li>'}
+          </ol>
         </div>
-        <div class="rounded-2xl border border-white/10 bg-slate-900 p-6 lg:col-span-2">
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <h2 class="text-lg font-bold">Bracket</h2>
-            ${owner ? `<div class="flex gap-2">
-              ${t.bracket ? `<button id="reset-br" class="btn-ghost !px-4 !py-2">Reset</button>`
-                : `<button id="gen-br" class="btn-primary !px-4 !py-2" ${t.teams.length < 2 ? 'disabled' : ''}>Generate bracket</button>`}
-              <button id="del-t" class="btn-ghost !px-4 !py-2 !text-red-300">Delete</button>
+        <div>
+          <div class="sec-title">
+            <h2 class="display h3">Bracket</h2>
+            ${owner ? `<div class="row-btns">
+              ${t.bracket ? `<button id="reset-br" class="btn line sm">Reset bracket</button>`
+                : `<button id="gen-br" class="btn sm" ${t.teams.length < 2 ? 'disabled' : ''}>Generate bracket</button>`}
+              <button id="del-t" class="btn danger sm">Delete tournament</button>
             </div>` : ''}
           </div>
-          <p class="mt-1 text-sm text-slate-500">${owner ? (t.bracket ? 'Enter scores to advance winners.' : 'Generating closes registration.') : 'Only the organizer can enter results. Everyone sees the same bracket.'}</p>
-          <div class="mt-6">${bracketHTML(t, owner)}</div>
+          <p class="note">${owner ? (t.bracket ? 'You are the organizer. Enter both scores and save; the winner moves on.' : 'Generating the bracket closes registration.') : 'Only the organizer enters results.'}</p>
+          ${bracketHTML(t, owner)}
         </div>
-      </div>`);
+      </section>`);
   },
 
   create() {
     if (!user) return authGate('create a tournament');
     return wrap(`
-      <div class="mx-auto max-w-2xl">
-        ${head('Organizer', 'Create Tournament', 'Fill in the details and publish it to the catalog.')}
-        <form id="create-form" class="mt-10 space-y-5 rounded-2xl border border-white/10 bg-slate-900 p-7">
-          <div><label class="lbl">Tournament name</label><input name="name" class="inp" required maxlength="50" placeholder="e.g. Spring Futsal Cup"></div>
-          <div class="grid gap-5 sm:grid-cols-2">
-            <div><label class="lbl">Sport</label><select name="sport" class="inp">${options(SPORTS)}</select></div>
-            <div><label class="lbl">Max teams</label><select name="max" class="inp">${options(['4', '8', '16', '32', '64'], '8')}</select></div>
-            <div><label class="lbl">Date</label><input name="date" type="date" class="inp" required></div>
-            <div><label class="lbl">Location</label><input name="location" class="inp" required placeholder="Venue / address"></div>
+      <div style="max-width:640px">
+        ${head('New tournament', 'Create a tournament', 'It goes into the public list as soon as you publish it.')}
+        <form id="create-form" class="form" style="margin-top:28px">
+          <label class="field"><span>Name</span><input name="name" class="inp" required maxlength="50" placeholder="Spring Futsal Cup"></label>
+          <div class="two">
+            <label class="field"><span>Sport</span><select name="sport" class="inp">${options(SPORTS)}</select></label>
+            <label class="field"><span>Team limit</span><select name="max" class="inp">${options(['4', '8', '16', '32', '64'], '8')}</select></label>
+            <label class="field"><span>Date</span><input name="date" type="date" class="inp" required></label>
+            <label class="field"><span>Venue</span><input name="location" class="inp" required maxlength="80" placeholder="Name or address"></label>
           </div>
-          <div><label class="lbl">Description</label><textarea name="description" rows="4" class="inp" placeholder="Rules, format, prizes…"></textarea></div>
-          <button class="btn-primary w-full">Publish Tournament</button>
+          <label class="field"><span>Description <em class="hint" style="font-style:normal">optional</em></span><textarea name="description" rows="4" class="inp" maxlength="1000" placeholder="Format, rules, entry fee, prizes"></textarea></label>
+          <div><button class="btn">Publish tournament</button></div>
         </form>
       </div>`);
   },
 
   search() {
     return wrap(`
-      ${head('Community', 'Find Players & Teams', 'Filter by sport, skill level and availability.')}
-      <div class="mt-10 grid gap-3 rounded-2xl border border-white/10 bg-slate-900 p-4 sm:grid-cols-2 lg:grid-cols-5">
-        <input id="s-q" class="inp lg:col-span-1" placeholder="Name…">
-        <select id="s-type" class="inp">${options(['Player', 'Team'], '', 'Players & teams')}</select>
-        <select id="s-sport" class="inp">${options(SPORTS, '', 'All sports')}</select>
-        <select id="s-level" class="inp">${options(LEVELS, '', 'Any level')}</select>
-        <select id="s-av" class="inp">${options(['Mornings', 'Evenings', 'Weekends'], '', 'Any time')}</select>
+      ${head('Players & teams', 'Find people to play with', 'Filter by sport, level and when people are free.', '<a href="#/profile" class="btn line">List yourself</a>')}
+      <div class="filters five">
+        <input id="s-q" class="inp" placeholder="Search by name" aria-label="Name">
+        <select id="s-type" class="inp" aria-label="Type">${options(['Player', 'Team'], '', 'Players and teams')}</select>
+        <select id="s-sport" class="inp" aria-label="Sport">${options(SPORTS, '', 'All sports')}</select>
+        <select id="s-level" class="inp" aria-label="Level">${options(LEVELS, '', 'Any level')}</select>
+        <select id="s-av" class="inp" aria-label="Availability">${options(TIMES, '', 'Any time')}</select>
       </div>
-      <div class="mt-6 flex items-center justify-between">
-        <p id="s-count" class="text-sm text-slate-400"></p>
-        <a href="#/profile" class="text-sm font-bold text-lime-400">+ Post your profile</a>
-      </div>
-      <div id="s-list" class="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3"></div>`);
+      <div class="count-bar"><p id="s-count" class="mono"></p></div>
+      <div id="s-list" class="people"></div>`);
   },
 
   about() {
     return wrap(`
-      <div class="max-w-3xl">
-        ${head('About', 'Sports, without the chaos.', 'TeamUp is a lightweight platform for amateur athletes, captains and organizers. No more lost spreadsheets and endless group chats — just tournaments, brackets and people to play with.')}
-      </div>
-      <div class="mt-12 grid gap-6 md:grid-cols-3">
-        ${[['🏆', 'Organizers', 'Publish events, accept registrations and run brackets in minutes.'], ['🧢', 'Captains', 'Find tournaments to enter and recruit missing players.'], ['⚡', 'Athletes', 'Discover teams that match your level and schedule.']]
-          .map(([i, t, d]) => `<div class="rounded-2xl border border-white/10 bg-slate-900 p-7"><p class="text-3xl">${i}</p><h3 class="mt-4 text-xl font-bold">${t}</h3><p class="mt-2 leading-7 text-slate-400">${d}</p></div>`).join('')}
-      </div>
-      <div class="mt-16 max-w-3xl">
-        <h2 class="text-2xl font-black">FAQ</h2>
-        <div class="mt-6 space-y-3">
-          ${[['Is TeamUp free?', 'Yes, for amateur communities.'], ['How are brackets generated?', 'Single elimination, seeded in registration order. Byes go to the first seeds automatically when the team count is not a power of two.'], ['Can I edit results?', 'Organizers can reset the bracket and enter results again.']]
-            .map(([q, a]) => `<details class="rounded-xl border border-white/10 bg-slate-900 p-5"><summary class="cursor-pointer font-bold">${q}</summary><p class="mt-3 text-slate-400">${a}</p></details>`).join('')}
+      ${head('About', 'Why TeamUp exists')}
+      <div class="about-grid">
+        <div>
+          <p class="lead">Amateur tournaments usually run on group chats and a spreadsheet someone forgot to share. Schedules get lost, brackets are drawn by hand, and finding a fifth player means asking around.</p>
+          <p>TeamUp keeps the list of tournaments, the registered teams and the bracket in one place. The organizer enters scores and everyone sees the update. Players who are free can list themselves so teams can find them.</p>
+        </div>
+        <div class="faq">
+          <p class="kicker" style="padding-bottom:6px;border-bottom:1px solid var(--ink)">Questions</p>
+          ${[['Does it cost anything?', 'No. It is free for amateur communities.'],
+             ['How is the bracket built?', 'Single elimination, seeded in the order teams registered. If the number of teams is not a power of two, the top seeds get byes.'],
+             ['Can a result be corrected?', 'The organizer can reset the bracket and enter the results again.'],
+             ['Who can enter scores?', 'Only the organizer who created the tournament.']]
+            .map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}
         </div>
       </div>`);
   },
@@ -441,67 +400,67 @@ const pages = {
   profile() {
     if (!user) return authGate('see your profile');
     const u = user;
-    const mine = events.filter(t => t.owner_id === u.id || t.registrations.some(r => r.user_id === u.id));
+    const mine = byDate(events.filter(t => t.owner_id === u.id || t.registrations.some(r => r.user_id === u.id)));
     return wrap(`
-      <div class="grid gap-8 lg:grid-cols-3">
-        <div class="rounded-2xl border border-white/10 bg-slate-900 p-7">
-          <div class="flex h-16 w-16 items-center justify-center rounded-2xl bg-lime-400 text-2xl font-black text-slate-950">${esc(u.name[0].toUpperCase())}</div>
-          <h1 class="mt-4 text-2xl font-black">${esc(u.name)}</h1>
-          <p class="text-sm text-slate-400">${esc(u.email)}</p>
-          <form id="profile-form" class="mt-6 space-y-4">
-            <div><label class="lbl">Sport</label><select name="sport" class="inp">${options(SPORTS, u.sport)}</select></div>
-            <div><label class="lbl">Level</label><select name="level" class="inp">${options(LEVELS, u.level)}</select></div>
-            <div><label class="lbl">Availability</label><select name="availability" class="inp">${options(['Mornings', 'Evenings', 'Weekends'], u.availability)}</select></div>
-            <div><label class="lbl">Position / note</label><input name="role" class="inp" value="${esc(u.role || '')}" placeholder="e.g. Goalkeeper"></div>
-            <label class="flex items-center gap-2 text-sm text-slate-300"><input type="checkbox" name="listed" ${u.listed ? 'checked' : ''} class="accent-lime-400"> Show me in player search</label>
-            <button class="btn-primary w-full">Save profile</button>
+      <div class="profile">
+        <div>
+          <div class="who">
+            <div class="ava">${esc(u.name[0].toUpperCase())}</div>
+            <div><h1 class="display h3">${esc(u.name)}</h1><p class="muted" style="font-size:.875rem">${esc(u.email)}</p></div>
+          </div>
+          <form id="profile-form" class="form">
+            <label class="field"><span>Sport</span><select name="sport" class="inp">${options(SPORTS, u.sport)}</select></label>
+            <label class="field"><span>Level</span><select name="level" class="inp">${options(LEVELS, u.level)}</select></label>
+            <label class="field"><span>Available</span><select name="availability" class="inp">${options(TIMES, u.availability)}</select></label>
+            <label class="field"><span>Position or note</span><input name="role" class="inp" maxlength="40" value="${esc(u.role || '')}" placeholder="Goalkeeper"></label>
+            <label class="check"><input type="checkbox" name="listed" ${u.listed ? 'checked' : ''}> Show me in player search</label>
+            <div class="row-btns"><button class="btn">Save profile</button><button type="button" id="logout" class="btn line">Log out</button></div>
           </form>
-          <button id="logout" class="btn-ghost mt-3 w-full">Log out</button>
         </div>
-        <div class="lg:col-span-2">
-          <div class="flex items-center justify-between"><h2 class="text-2xl font-black">My tournaments</h2><a href="#/create" class="text-sm font-bold text-lime-400">+ Create</a></div>
-          <div class="mt-6 grid gap-6 md:grid-cols-2">${mine.map(tournamentCard).join('') || '<p class="text-slate-500">You haven’t created or joined any tournaments yet.</p>'}</div>
+        <div>
+          <div class="page-head"><div><p class="kicker">Created or joined</p><h2 class="display h2">My tournaments</h2></div><a href="#/create" class="btn line sm">New tournament</a></div>
+          <div style="margin-top:-2px">${tournamentTable(mine, 'You haven’t created or joined a tournament yet.')}</div>
         </div>
       </div>`);
   },
 
   notfound() {
-    return wrap(`<div class="py-20 text-center"><p class="text-7xl font-black text-lime-400">404</p><p class="mt-4 text-slate-400">Page not found.</p><a href="#/" class="btn-primary mt-8 inline-block">Go home</a></div>`);
+    return wrap(`<div class="gate"><p class="big-num">404</p><h1 class="display h2">Nothing here</h1><p class="muted" style="margin-top:8px">The page or tournament doesn't exist, or it was deleted.</p><div class="row-btns"><a href="#/tournaments" class="btn">All tournaments</a></div></div>`);
   },
 };
 
 function authForm(mode) {
   const signup = mode === 'signup';
   return wrap(`
-    <div class="mx-auto max-w-md">
-      <div class="rounded-3xl border border-white/10 bg-slate-900 p-8">
-        <h1 class="text-3xl font-black">${signup ? 'Create account' : 'Welcome back'}</h1>
-        <p class="mt-2 text-sm text-slate-400">${signup ? 'Join the TeamUp community.' : 'Log in to manage your tournaments.'}</p>
-        <form id="auth-form" data-mode="${mode}" class="mt-8 space-y-4">
-          ${signup ? '<div><label class="lbl">Name</label><input name="name" class="inp" required></div>' : ''}
-          <div><label class="lbl">Email</label><input name="email" type="email" class="inp" required></div>
-          <div><label class="lbl">Password</label><input name="password" type="password" minlength="${signup ? 8 : 1}" class="inp" required placeholder="${signup ? 'At least 8 characters' : ''}"></div>
-          <button class="btn-primary w-full">${signup ? 'Sign Up' : 'Log In'}</button>
-        </form>
-        <p class="mt-6 text-center text-sm text-slate-400">${signup ? 'Already have an account? <a href="#/login" class="font-bold text-lime-400">Log in</a>' : 'No account? <a href="#/signup" class="font-bold text-lime-400">Sign up</a>'}</p>
-      </div>
+    <div class="narrow">
+      <p class="kicker">${signup ? 'New account' : 'Log in'}</p>
+      <h1 class="display h1">${signup ? 'Sign up' : 'Welcome back'}</h1>
+      <form id="auth-form" data-mode="${mode}" class="form">
+        ${signup ? '<label class="field"><span>Name</span><input name="name" class="inp" required autocomplete="name"></label>' : ''}
+        <label class="field"><span>Email</span><input name="email" type="email" class="inp" required autocomplete="email"></label>
+        <label class="field"><span>Password</span><input name="password" type="password" minlength="${signup ? 8 : 1}" class="inp" required autocomplete="${signup ? 'new-password' : 'current-password'}"></label>
+        ${signup ? '<p class="hint" style="margin-top:-10px">At least 8 characters.</p>' : ''}
+        <div><button class="btn">${signup ? 'Create account' : 'Log in'}</button></div>
+      </form>
+      <p class="switch">${signup ? 'Already have an account? <a href="#/login" class="link">Log in</a>' : 'No account yet? <a href="#/signup" class="link">Sign up</a>'}</p>
     </div>`);
 }
 function authGate(what) {
-  return wrap(`<div class="mx-auto max-w-md rounded-3xl border border-white/10 bg-slate-900 p-10 text-center">
-    <p class="text-4xl">🔒</p><h1 class="mt-4 text-2xl font-black">Log in required</h1>
-    <p class="mt-2 text-slate-400">You need an account to ${what}.</p>
-    <div class="mt-8 flex justify-center gap-3"><a href="#/login" class="btn-ghost">Log In</a><a href="#/signup" class="btn-primary">Sign Up</a></div></div>`);
+  return wrap(`<div class="gate">
+    <p class="kicker">Account needed</p><h1 class="display h2">Log in first</h1>
+    <p class="muted" style="margin-top:8px">You need an account to ${what}.</p>
+    <div class="row-btns"><a href="#/login" class="btn">Log in</a><a href="#/signup" class="btn line">Sign up</a></div></div>`);
 }
 
 /* ---------- Page behaviour ---------- */
 const after = {
-  tournaments() {
+  tournaments(sport) {
+    if (SPORTS.includes(sport)) $('#f-sport').value = sport;
     const draw = () => {
       const q = $('#f-q').value.toLowerCase(), sp = $('#f-sport').value, st = $('#f-status').value;
-      const list = events.filter(t =>
-        (!q || (t.name + t.location).toLowerCase().includes(q)) && (!sp || t.sport === sp) && (!st || status(t)[0] === st));
-      $('#t-list').innerHTML = list.map(tournamentCard).join('') || '<p class="text-slate-500">No tournaments match your filters.</p>';
+      const list = byDate(events.filter(t =>
+        (!q || (t.name + ' ' + t.location).toLowerCase().includes(q)) && (!sp || t.sport === sp) && (!st || status(t)[0] === st)));
+      $('#t-list').innerHTML = tournamentTable(list, 'No tournaments match these filters.');
     };
     ['#f-q', '#f-sport', '#f-status'].forEach(s => $(s).addEventListener('input', draw));
     draw();
@@ -513,13 +472,13 @@ const after = {
       e.preventDefault();
       const name = e.target.team.value.trim();
       api(`/events/${t.id}/join`, 'POST', { team: name })
-        .then(() => { toast(`${name} joined!`); route(); })
+        .then(() => { toast(`${name} is registered`); route(); })
         .catch(err => toast(err.message));
     });
     $('#gen-br')?.addEventListener('click', () =>
       api(`/events/${t.id}/bracket`, 'POST').then(() => { toast('Bracket generated'); route(); }).catch(err => toast(err.message)));
     $('#reset-br')?.addEventListener('click', () => {
-      if (confirm('Reset bracket and all results?')) api(`/events/${t.id}/bracket`, 'DELETE').then(route).catch(err => toast(err.message));
+      if (confirm('Reset the bracket and all results?')) api(`/events/${t.id}/bracket`, 'DELETE').then(route).catch(err => toast(err.message));
     });
     $('#del-t')?.addEventListener('click', () => {
       if (confirm('Delete this tournament for everyone?'))
@@ -532,7 +491,7 @@ const after = {
       if (!/^\d+$/.test(sa) || !/^\d+$/.test(sb)) return toast('Enter both scores');
       if (+sa === +sb) return toast('No draws in knockout');
       api(`/events/${t.id}/result`, 'POST', { r, i, sa, sb })
-        .then(ev => { route(); const c = champion(ev.bracket); if (c) toast(`🏆 ${c} wins!`); })
+        .then(ev => { route(); const c = champion(ev.bracket); if (c) toast(`${c} win the tournament`); })
         .catch(err => toast(err.message));
     }));
   },
@@ -557,21 +516,21 @@ const after = {
       const list = all.filter(p => (!q || p.name.toLowerCase().includes(q)) && (!ty || p.type === ty) && (!sp || p.sport === sp) && (!lv || p.level === lv) && (!av || p.availability === av));
       $('#s-count').textContent = `${list.length} result${list.length === 1 ? '' : 's'}`;
       $('#s-list').innerHTML = list.map(p => `
-        <article class="rounded-2xl border border-white/10 bg-slate-900 p-6">
-          <div class="flex items-center gap-4">
-            <div class="flex h-12 w-12 items-center justify-center rounded-xl ${p.type === 'Team' ? 'bg-white/10' : 'bg-lime-400 text-slate-950'} text-lg font-black">${esc(p.name[0])}</div>
-            <div><h3 class="font-bold">${esc(p.name)}</h3><p class="text-xs text-slate-500">${p.type} · ${esc(p.role)}</p></div>
+        <article class="person">
+          <div class="person-top">
+            <div class="ava ${p.type === 'Team' ? 'team' : ''}">${esc(p.name[0])}</div>
+            <div><h3>${esc(p.name)}</h3><p class="role">${p.type}${p.role ? ' · ' + esc(p.role) : ''}</p></div>
           </div>
-          <div class="mt-5 flex flex-wrap gap-2 text-xs font-bold">
-            <span class="rounded-full bg-white/10 px-3 py-1">${p.sport}</span>
-            <span class="rounded-full bg-lime-400/15 px-3 py-1 text-lime-300">${p.level}</span>
-            <span class="rounded-full bg-white/5 px-3 py-1 text-slate-400">${p.availability}</span>
+          <div class="facts">
+            <div><span>Sport</span>${p.sport}</div>
+            <div><span>Level</span>${p.level}</div>
+            <div><span>Free</span>${p.availability}</div>
           </div>
-          <button data-contact="${esc(p.name)}" class="btn-ghost mt-5 w-full">${p.type === 'Team' ? 'Request to join' : 'Invite to team'}</button>
-        </article>`).join('') || '<p class="text-slate-500">Nobody matches these filters.</p>';
+          <button data-contact="${esc(p.name)}" class="btn line sm block">${p.type === 'Team' ? 'Ask to join' : 'Invite to team'}</button>
+        </article>`).join('') || '<p class="empty">Nobody matches these filters.</p>';
       document.querySelectorAll('[data-contact]').forEach(b => b.onclick = () => {
         if (!user) return location.hash = '#/login';
-        b.textContent = 'Request sent ✓'; b.disabled = true; toast(`Request sent to ${b.dataset.contact}`);
+        b.textContent = 'Request sent'; b.disabled = true; toast(`Request sent to ${b.dataset.contact}`);
       });
     };
     ['#s-q', '#s-type', '#s-sport', '#s-level', '#s-av'].forEach(s => $(s).addEventListener('input', draw));
@@ -601,7 +560,7 @@ function authAfter() {
     const d = Object.fromEntries(new FormData(e.target));
     const path = e.target.dataset.mode === 'signup' ? '/register' : '/login';
     api(path, 'POST', d)
-      .then(async res => { setToken(res.token); user = await api('/me'); toast(`Welcome, ${user.name}!`); location.hash = '#/tournaments'; })
+      .then(async res => { setToken(res.token); user = await api('/me'); toast(`Logged in as ${user.name}`); location.hash = '#/tournaments'; })
       .catch(err => toast(err.message));
   });
 }
@@ -609,19 +568,17 @@ function authAfter() {
 /* ---------- Router ---------- */
 function renderAuth() {
   $('#auth-area').innerHTML = user
-    ? `<a href="#/profile" class="flex items-center gap-2 rounded-xl border border-white/20 px-3 py-2 text-sm font-semibold hover:bg-white/5">
-         <span class="flex h-6 w-6 items-center justify-center rounded-lg bg-lime-400 text-xs font-black text-slate-950">${esc(user.name[0].toUpperCase())}</span>${esc(user.name)}</a>`
-    : `<a href="#/login" class="rounded-xl border border-white/20 px-4 py-2.5 text-sm font-semibold transition hover:border-white/40 hover:bg-white/5">Log In</a>
-       <a href="#/signup" class="rounded-xl bg-lime-400 px-4 py-2.5 text-sm font-bold text-slate-950 transition hover:bg-lime-300">Sign Up</a>`;
+    ? `<a href="#/profile" class="me"><span class="ava" style="width:30px;height:30px;font-size:1rem">${esc(user.name[0].toUpperCase())}</span>${esc(user.name)}</a>`
+    : `<a href="#/login" class="btn line sm">Log in</a><a href="#/signup" class="btn sm">Sign up</a>`;
 }
 async function route() {
   const [name = '', arg] = location.hash.replace(/^#\/?/, '').split('/');
   try { events = await api('/events'); } catch { events = []; toast('Server is not running: node server.js'); }
   const page = name === '' ? 'home' : name;
   if (page === 'search') players = await api('/players').catch(() => []);
-  const fn = pages[page] || pages.notfound;
-  $('#app').innerHTML = fn(arg);
-  after[page]?.(arg);
+  const known = Object.hasOwn(pages, page);
+  $('#app').innerHTML = (known ? pages[page] : pages.notfound)(arg);
+  if (known) after[page]?.(arg);
   renderAuth();
   document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('active', a.dataset.nav === page));
 }

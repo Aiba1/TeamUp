@@ -17,12 +17,21 @@ Demo organizer account (owns the demo tournaments, can generate brackets and ent
 - email: `organizer@teamup.sport`
 - password: `teamup123`
 
+## Deploy (Render, free)
+
+1. On render.com: **New → Web Service → Public Git Repository**, paste `https://github.com/Aiba1/TeamUp`, branch `main`.
+2. Runtime **Node**, Build Command `true`, Start Command `node server.js`, instance type **Free**.
+3. Add the environment variable `NODE_VERSION` = `22.13.0` and deploy.
+
+The settings are also in `render.yaml`. A free instance sleeps after 15 minutes without visitors (the first request takes about a minute) and has no persistent disk, so `teamup.db` starts again from the demo data after every restart or deploy.
+
 ## What is in the repo
 
 | Part | File | |
 |---|---|---|
 | Backend | `server.js` | REST API + SQLite |
-| Frontend | `teamup.html` | the app that is served by the server |
+| Frontend | `teamup.html`, `teamup.css` | the app served by the server. Plain HTML, JS and CSS, no build step |
+| Test cases | `TEST_CASES.md` | manual and API test cases for every feature |
 | Old prototype | `src/`, `index.html`, `vite.config.js` | early React prototype with a mock API. Not used any more, kept for history |
 
 ## API

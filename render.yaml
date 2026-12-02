@@ -1,0 +1,12 @@
+# Render blueprint: one free web service running the Node server.
+# Free instances have no persistent disk: teamup.db is recreated with demo data after each restart or deploy.
+services:
+  - type: web
+    name: teamup
+    runtime: node
+    plan: free
+    buildCommand: "true"
+    startCommand: node server.js
+    envVars:
+      - key: NODE_VERSION
+        value: "22.13.0"
