@@ -62,6 +62,7 @@ addColumn('users', 'level', "TEXT DEFAULT 'Intermediate'");
 addColumn('users', 'availability', "TEXT DEFAULT 'Weekends'");
 addColumn('users', 'role', "TEXT DEFAULT ''");
 addColumn('users', 'listed', 'INTEGER DEFAULT 0');
+addColumn('notifications', 'event_id', 'INTEGER');
 
 function hashPassword(password, salt = crypto.randomBytes(16).toString('hex')) {
   return salt + ':' + crypto.scryptSync(password, salt, 64).toString('hex');
@@ -228,21 +229,26 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && path === '/api/invites') {
       const user = currentUser(req);
       if (!user) return send(res, 401, { error: 'Log in first' });
-      const { to, from, link } = await readBody(req);
+      const { to, from, event: eventId, link } = await readBody(req);
+      const ev = getEvent(Number(eventId));
+      if (!ev) return send(res, 404, { error: 'Tournament not found' });
+      const inviterId = Number(link ? from : user.id);
       const target = Number(link ? from : to);
       if (target === user.id) return send(res, 400, { error: link ? 'This is your own invite link' : "You can't invite yourself" });
       if (!db.prepare('SELECT id FROM users WHERE id = ?').get(target)) return send(res, 404, { error: 'User not found' });
-      const text = link ? `${user.name} accepted your invite link` : `${user.name} invited you to their team`;
+      if (ev.owner_id !== inviterId && !ev.registrations.some(r => r.user_id === inviterId))
+        return send(res, 403, { error: 'You can only invite to a tournament you organize or play in' });
+      const text = link ? `${user.name} accepted your invite to ${ev.name}` : `${user.name} invited you to ${ev.name}`;
       if (db.prepare('SELECT id FROM notifications WHERE user_id = ? AND from_id = ? AND text = ?').get(target, user.id, text))
-        return send(res, 409, { error: link ? 'Already accepted' : 'Already invited' });
-      db.prepare('INSERT INTO notifications (user_id, from_id, text, created_at) VALUES (?, ?, ?, ?)').run(target, user.id, text, Date.now());
+        return send(res, 409, { error: link ? 'Already accepted' : 'Already invited to this tournament' });
+      db.prepare('INSERT INTO notifications (user_id, from_id, text, created_at, event_id) VALUES (?, ?, ?, ?, ?)').run(target, user.id, text, Date.now(), ev.id);
       return send(res, 201, { ok: true });
     }
 
     if (req.method === 'GET' && path === '/api/notifications') {
       const user = currentUser(req);
       if (!user) return send(res, 401, { error: 'Log in first' });
-      const rows = db.prepare('SELECT id, from_id, text, created_at, read FROM notifications WHERE user_id = ? ORDER BY id DESC LIMIT 50').all(user.id);
+      const rows = db.prepare('SELECT id, from_id, text, created_at, read, event_id FROM notifications WHERE user_id = ? ORDER BY id DESC LIMIT 50').all(user.id);
       db.prepare('UPDATE notifications SET read = 1 WHERE user_id = ?').run(user.id);
       return send(res, 200, rows.map(r => ({ ...r, read: !!r.read })));
     }

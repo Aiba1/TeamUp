@@ -110,6 +110,7 @@ const head = (kicker, title, sub = '', side = '') => `
     </div>${side}
   </div>`;
 const wrap = html => `<div class="wrap page">${html}</div>`;
+const myEvents = () => user ? byDate(events.filter(t => t.owner_id === user.id || t.registrations.some(r => r.user_id === user.id))) : [];
 const byDate = list => [...list].sort((a, b) => a.date.localeCompare(b.date));
 
 const champion = rounds => rounds[rounds.length - 1][0].w;
@@ -312,6 +313,7 @@ const pages = {
               <button class="btn block">Register team</button>
             </form>`
           : `<h3 class="display h3">Registration closed</h3><p class="muted">${t.bracket ? 'The bracket has been drawn.' : 'All spots are taken.'}</p>`}
+          ${mine || owner ? `<button id="share-invite" class="btn line block" style="margin-top:14px">Share invite link</button>` : ''}
           </div>
         </aside>
       </section>
@@ -367,7 +369,7 @@ const pages = {
         <select id="s-level" class="inp" aria-label="Level">${options(LEVELS, '', 'Any level')}</select>
         <select id="s-av" class="inp" aria-label="Availability">${options(TIMES, '', 'Any time')}</select>
       </div>
-      <div class="count-bar"><p id="s-count" class="mono"></p></div>
+      <div class="count-bar"><p id="s-count" class="mono"></p>${myEvents().length ? `<label class="mono">Invite to <select id="s-event" class="inp" style="width:auto;display:inline-block">${myEvents().map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select></label>` : ''}</div>
       <div id="s-list" class="people"></div>`);
   },
 
@@ -412,11 +414,6 @@ const pages = {
             <label class="check"><input type="checkbox" name="listed" ${u.listed ? 'checked' : ''}> Show me in player search</label>
             <div class="row-btns"><button class="btn">Save profile</button><button type="button" id="logout" class="btn line">Log out</button></div>
           </form>
-          <div class="form" style="margin-top:24px">
-            <p class="kicker">Invite link</p>
-            <p class="muted" style="font-size:.875rem">Send it to a friend. When they open it and accept, you get a notification.</p>
-            <div><button type="button" id="share-invite" class="btn line">Share invite link</button></div>
-          </div>
         </div>
         <div>
           <div class="page-head"><div><p class="kicker">Created or joined</p><h2 class="display h2">My tournaments</h2></div><a href="#/create" class="btn line sm">New tournament</a></div>
@@ -431,20 +428,22 @@ const pages = {
       ${head('Notifications', 'Notifications')}
       <div class="sheet">${notes.map(n => `
         <div class="trow" style="grid-template-columns:1fr auto">
-          <p class="name">${n.read ? '' : '● '}${esc(n.text)}</p>
+          <p class="name">${n.read ? '' : '● '}${n.event_id ? `<a href="#/tournament/${n.event_id}" class="link">${esc(n.text)}</a>` : esc(n.text)}</p>
           <span class="muted mono">${new Date(n.created_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
         </div>`).join('') || '<p class="empty">No notifications yet.</p>'}
       </div>`);
   },
 
-  invite() {
-    if (!inviter) return pages.notfound();
+  invite(arg) {
+    const t = findT(String(arg).split('-')[0]);
+    if (!inviter || !t) return pages.notfound();
     const own = user && user.id === inviter.id;
     return wrap(`<div class="gate">
       <p class="kicker">Invite</p>
-      <h1 class="display h2">${esc(inviter.name)} invites you to their team</h1>
+      <h1 class="display h2">${esc(inviter.name)} invites you to ${esc(t.name)}</h1>
+      <p class="muted">${t.sport} · ${fmtDate(t.date)} · ${esc(t.location)}</p>
       <p class="muted" style="margin-top:8px">${own ? 'This is your own invite link. Share it with someone else.' : user ? 'Accept and they will get a notification.' : 'Log in or sign up first.'}</p>
-      <div class="row-btns">${own ? '<a href="#/profile" class="btn line">Back to profile</a>'
+      <div class="row-btns">${own ? `<a href="#/tournament/${t.id}" class="btn line">Back to tournament</a>`
         : user ? '<button id="accept-invite" class="btn">Accept invite</button>'
         : '<a href="#/login" class="btn">Log in</a><a href="#/signup" class="btn line">Sign up</a>'}</div></div>`);
   },
@@ -492,6 +491,11 @@ const after = {
 
   tournament(id) {
     const t = findT(id); if (!t) return;
+    $('#share-invite')?.addEventListener('click', async () => {
+      const url = `${location.origin}/#/invite/${t.id}-${user.id}`;
+      if (navigator.share) return navigator.share({ title: t.name, text: `${user.name} invites you to ${t.name}`, url }).catch(() => {});
+      await navigator.clipboard.writeText(url).then(() => toast('Invite link copied'), () => prompt('Copy this link', url));
+    });
     $('#join-form')?.addEventListener('submit', e => {
       e.preventDefault();
       const name = e.target.team.value.trim();
@@ -551,21 +555,18 @@ const after = {
             <div><span>Free</span>${p.availability}</div>
           </div>
           ${user && p.id === user.id ? '<p class="muted mono" style="text-align:center">This is you</p>'
-            : p.id ? `<button data-invite="${p.id}" data-name="${esc(p.name)}" class="btn line sm block">Invite to team</button>`
-            : `<button data-contact="${esc(p.name)}" class="btn line sm block">${p.type === 'Team' ? 'Ask to join' : 'Invite to team'}</button>`}
+            : p.id ? `<button data-invite="${p.id}" data-name="${esc(p.name)}" class="btn line sm block">Invite to tournament</button>`
+            : '<p class="muted mono" style="text-align:center">Demo profile</p>'}
         </article>`).join('') || '<p class="empty">Nobody matches these filters.</p>';
-      document.querySelectorAll('[data-contact]').forEach(b => b.onclick = () => {
-        if (!user) return location.hash = '#/login';
-        b.textContent = 'Request sent'; b.disabled = true; toast(`Request sent to ${b.dataset.contact}`);
-      });
       document.querySelectorAll('[data-invite]').forEach(b => b.onclick = () => {
         if (!user) return location.hash = '#/login';
-        api('/invites', 'POST', { to: +b.dataset.invite })
+        if (!$('#s-event')) return toast('Create a tournament or register in one first');
+        api('/invites', 'POST', { to: +b.dataset.invite, event: +$('#s-event').value })
           .then(() => { b.textContent = 'Invited'; b.disabled = true; toast(`Invite sent to ${b.dataset.name}`); })
           .catch(err => toast(err.message));
       });
     };
-    ['#s-q', '#s-type', '#s-sport', '#s-level', '#s-av'].forEach(s => $(s).addEventListener('input', draw));
+    ['#s-q', '#s-type', '#s-sport', '#s-level', '#s-av', '#s-event'].forEach(s => $(s)?.addEventListener('input', draw));
     draw();
   },
 
@@ -573,8 +574,9 @@ const after = {
 
   invite() {
     $('#accept-invite')?.addEventListener('click', e =>
-      api('/invites', 'POST', { from: inviter.id, link: true })
-        .then(() => { e.target.textContent = 'Accepted'; e.target.disabled = true; toast(`${inviter.name} got your answer`); })
+      api('/invites', 'POST', { from: inviter.id, event: inviter.event, link: true })
+        .catch(err => err.message === 'Already accepted' ? null : Promise.reject(err))
+        .then(() => { toast(`${inviter.name} got your answer`); location.hash = `#/tournament/${inviter.event}`; })
         .catch(err => toast(err.message)));
   },
 
@@ -585,11 +587,6 @@ const after = {
       api('/profile', 'PUT', { ...d, listed: !!d.listed })
         .then(u => { user = u; toast('Profile saved'); })
         .catch(err => toast(err.message));
-    });
-    $('#share-invite')?.addEventListener('click', async () => {
-      const url = `${location.origin}/#/invite/${user.id}`;
-      if (navigator.share) return navigator.share({ title: 'TeamUp', text: `${user.name} invites you to TeamUp`, url }).catch(() => {});
-      await navigator.clipboard.writeText(url).then(() => toast('Invite link copied'), () => prompt('Copy this link', url));
     });
     $('#logout')?.addEventListener('click', async () => {
       await api('/logout', 'POST').catch(() => {});
@@ -620,7 +617,10 @@ async function route() {
   try { events = await api('/events'); } catch { events = []; toast('Server is not running: node server.js'); }
   const page = name === '' ? 'home' : name;
   if (page === 'search') players = await api('/players').catch(() => []);
-  if (page === 'invite') inviter = await api(`/users/${arg}`).catch(() => null);
+  if (page === 'invite') {
+    const [ev, from] = String(arg).split('-');
+    inviter = await api(`/users/${from}`).then(u => ({ ...u, event: +ev })).catch(() => null);
+  }
   if (page === 'invite' && !token) sessionStorage.setItem('next', location.hash);
   if (page === 'notifications' && user) notes = await api('/notifications').catch(() => []);
   if (token) user = await api('/me').catch(() => null);
