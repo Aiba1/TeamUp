@@ -1,5 +1,4 @@
-// Mock backend: stands in for the real Auth & Tournament API until it's wired up.
-// Data lives in localStorage; tokens are fake (unsigned) JWTs.
+// 67
 
 const USERS_KEY = 'teamup_users';
 const delay = (ms = 300) => new Promise((r) => setTimeout(r, ms));
@@ -20,7 +19,6 @@ function loadUsers() {
   }
 }
 
-// POST /auth/register
 export async function register({ username, email, password }) {
   await delay();
   const users = loadUsers();
@@ -31,7 +29,6 @@ export async function register({ username, email, password }) {
   return { token: makeJwt(user), user: safe };
 }
 
-// POST /auth/login
 export async function login({ email, password }) {
   await delay();
   const user = loadUsers().find((u) => u.email === email && u.password === password);
@@ -40,7 +37,6 @@ export async function login({ email, password }) {
   return { token: makeJwt(user), user: safe };
 }
 
-// Activities: esports, team sports and outdoor. The `game` field on users/players/tournaments holds one of these.
 export const CATEGORIES = {
   Esports: ['Valorant', 'CS2', 'Dota 2', 'League of Legends'],
   'Team sports': ['Football', 'Volleyball', 'Basketball'],
@@ -64,12 +60,12 @@ export const LEVELS = ['Beginner', 'Amateur', 'Intermediate', 'Advanced', 'Pro']
 export const levelsFor = (game) => (CATEGORIES.Esports.includes(game) ? RANKS : LEVELS);
 export const ALL_LEVELS = [...RANKS, ...LEVELS];
 
-// GET /players — seeded mock data for teammate search
 const NAMES = [
   'Aibar', 'Dana', 'Nurs', 'Aru', 'Timur', 'Madi', 'Zhan', 'Alina', 'Yerlan', 'Sanzhar', 'Kamila', 'Dias',
   'Asel', 'Bekzat', 'Tomiris', 'Arman', 'Aigerim', 'Nurlan', 'Dilnaz', 'Erlan', 'Zarina', 'Ayan', 'Saule', 'Ruslan',
   'Akbota', 'Olzhas', 'Inkar', 'Daulet', 'Moldir', 'Alikhan',
 ];
+// олжас не ответит, олжаса не существует
 export const PLAYERS = NAMES.map((name, i) => {
   const game = GAMES[i % GAMES.length];
   const levels = levelsFor(game);

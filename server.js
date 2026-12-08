@@ -1,4 +1,4 @@
-// TeamUp backend: Node http + SQLite (built-in, no npm install needed). Needs Node 22+.
+// 67
 import http from 'node:http';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
@@ -41,9 +41,16 @@ db.exec(`
     team TEXT NOT NULL,
     UNIQUE (event_id, team)
   );
+  CREATE TABLE IF NOT EXISTS notifications (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    from_id INTEGER NOT NULL REFERENCES users(id),
+    text TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    read INTEGER DEFAULT 0
+  );
 `);
 
-// Add new columns to databases created by older versions.
 function addColumn(table, column, type) {
   const cols = db.prepare(`PRAGMA table_info(${table})`).all().map(c => c.name);
   if (!cols.includes(column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
@@ -56,7 +63,6 @@ addColumn('users', 'availability', "TEXT DEFAULT 'Weekends'");
 addColumn('users', 'role', "TEXT DEFAULT ''");
 addColumn('users', 'listed', 'INTEGER DEFAULT 0');
 
-/* ---------- Auth helpers ---------- */
 function hashPassword(password, salt = crypto.randomBytes(16).toString('hex')) {
   return salt + ':' + crypto.scryptSync(password, salt, 64).toString('hex');
 }
@@ -75,15 +81,14 @@ function currentUser(req) {
     FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?`).get(token);
   if (!row) return null;
   if (Date.now() - row.created_at > SESSION_HOURS * 3600 * 1000) {
-    db.prepare('DELETE FROM sessions WHERE token = ?').run(token); // expired
+    db.prepare('DELETE FROM sessions WHERE token = ?').run(token);
     return null;
   }
   const { created_at, ...user } = row;
   return { ...user, listed: !!user.listed };
 }
 
-/* ---------- Bracket logic (single elimination, stored on the server) ---------- */
-// Seeds go in registration order; byes go to the first seeds, so two byes never meet.
+// если это читаешь, иди лучше в баскет поиграй
 function makeBracket(teams) {
   let size = 2;
   while (size < teams.length) size *= 2;
@@ -121,7 +126,6 @@ const getEvent = id => {
 const saveBracket = (id, rounds) =>
   db.prepare('UPDATE events SET bracket = ? WHERE id = ?').run(rounds ? JSON.stringify(rounds) : null, id);
 
-/* ---------- Validation ---------- */
 const today = () => new Date().toISOString().slice(0, 10);
 function validateEvent({ name, sport, date, location, max }) {
   if (!name?.trim() || !sport || !date || !location?.trim() || !max) return 'Fill in all fields';
@@ -134,9 +138,7 @@ function validateEvent({ name, sport, date, location, max }) {
   return '';
 }
 
-/* ---------- Seed data ---------- */
 if (db.prepare('SELECT COUNT(*) AS n FROM events').get().n === 0) {
-  // Demo organizer owns the seed tournaments, so their brackets can be managed in a demo.
   const { lastInsertRowid: orgId } = db.prepare('INSERT INTO users (name, email, password) VALUES (?, ?, ?)')
     .run('Demo Organizer', 'organizer@teamup.sport', hashPassword('teamup123'));
   const seed = [
@@ -153,12 +155,10 @@ if (db.prepare('SELECT COUNT(*) AS n FROM events').get().n === 0) {
   for (const [name, sport, date, location, max, description, teams] of seed) {
     const { lastInsertRowid } = addEvent.run(name, sport, date, location, max, description, orgId);
     teams.forEach(t => addTeam.run(lastInsertRowid, t));
-    // Show a bracket on the home page from the start (first seed event).
     if (name === 'Campus Basketball Cup') saveBracket(lastInsertRowid, makeBracket(teams));
   }
 }
 
-/* ---------- HTTP helpers ---------- */
 function send(res, status, data) {
   res.writeHead(status, { 'Content-Type': 'application/json' });
   res.end(JSON.stringify(data));
@@ -172,14 +172,13 @@ async function readBody(req) {
   try { return JSON.parse(body || '{}'); } catch { return {}; }
 }
 
-/* ---------- Routes ---------- */
+// тут был express, но он ушёл за хлебом
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
   const path = url.pathname;
   const m = path.match(/^\/api\/events\/(\d+)(?:\/(join|bracket|result))?$/);
 
   try {
-    // Frontend
     if (req.method === 'GET' && (path === '/' || path === '/index.html')) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
       return res.end(fs.readFileSync('teamup.html'));
@@ -189,7 +188,6 @@ const server = http.createServer(async (req, res) => {
       return res.end(fs.readFileSync('teamup.css'));
     }
 
-    // POST /api/register
     if (req.method === 'POST' && path === '/api/register') {
       const { name, email, password } = await readBody(req);
       if (!name?.trim() || !email?.trim() || !password) return send(res, 400, { error: 'Name, email and password are required' });
@@ -201,7 +199,6 @@ const server = http.createServer(async (req, res) => {
       return send(res, 201, { token: createSession(lastInsertRowid), user: { id: Number(lastInsertRowid), name: name.trim(), email: email.trim() } });
     }
 
-    // POST /api/login
     if (req.method === 'POST' && path === '/api/login') {
       const { email, password } = await readBody(req);
       const user = db.prepare('SELECT * FROM users WHERE email = ?').get((email || '').trim());
@@ -209,20 +206,47 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { token: createSession(user.id), user: { id: user.id, name: user.name, email: user.email } });
     }
 
-    // POST /api/logout
     if (req.method === 'POST' && path === '/api/logout') {
       const token = (req.headers.authorization || '').replace('Bearer ', '');
       db.prepare('DELETE FROM sessions WHERE token = ?').run(token);
       return send(res, 200, { ok: true });
     }
 
-    // GET /api/me
     if (req.method === 'GET' && path === '/api/me') {
       const user = currentUser(req);
-      return user ? send(res, 200, user) : send(res, 401, { error: 'Not logged in' });
+      if (!user) return send(res, 401, { error: 'Not logged in' });
+      const { n } = db.prepare('SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND read = 0').get(user.id);
+      return send(res, 200, { ...user, unread: n });
     }
 
-    // PUT /api/profile  (auth) - sport, level, availability, role, listed
+    const um = path.match(/^\/api\/users\/(\d+)$/);
+    if (req.method === 'GET' && um) {
+      const u = db.prepare('SELECT id, name, sport FROM users WHERE id = ?').get(um[1]);
+      return u ? send(res, 200, u) : send(res, 404, { error: 'User not found' });
+    }
+
+    if (req.method === 'POST' && path === '/api/invites') {
+      const user = currentUser(req);
+      if (!user) return send(res, 401, { error: 'Log in first' });
+      const { to, from, link } = await readBody(req);
+      const target = Number(link ? from : to);
+      if (target === user.id) return send(res, 400, { error: link ? 'This is your own invite link' : "You can't invite yourself" });
+      if (!db.prepare('SELECT id FROM users WHERE id = ?').get(target)) return send(res, 404, { error: 'User not found' });
+      const text = link ? `${user.name} accepted your invite link` : `${user.name} invited you to their team`;
+      if (db.prepare('SELECT id FROM notifications WHERE user_id = ? AND from_id = ? AND text = ?').get(target, user.id, text))
+        return send(res, 409, { error: link ? 'Already accepted' : 'Already invited' });
+      db.prepare('INSERT INTO notifications (user_id, from_id, text, created_at) VALUES (?, ?, ?, ?)').run(target, user.id, text, Date.now());
+      return send(res, 201, { ok: true });
+    }
+
+    if (req.method === 'GET' && path === '/api/notifications') {
+      const user = currentUser(req);
+      if (!user) return send(res, 401, { error: 'Log in first' });
+      const rows = db.prepare('SELECT id, from_id, text, created_at, read FROM notifications WHERE user_id = ? ORDER BY id DESC LIMIT 50').all(user.id);
+      db.prepare('UPDATE notifications SET read = 1 WHERE user_id = ?').run(user.id);
+      return send(res, 200, rows.map(r => ({ ...r, read: !!r.read })));
+    }
+
     if (req.method === 'PUT' && path === '/api/profile') {
       const user = currentUser(req);
       if (!user) return send(res, 401, { error: 'Log in first' });
@@ -233,19 +257,16 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, currentUser(req));
     }
 
-    // GET /api/players - users who chose "show me in player search"
     if (req.method === 'GET' && path === '/api/players') {
       const rows = db.prepare('SELECT id, name, sport, level, availability, role FROM users WHERE listed = 1 ORDER BY id DESC').all();
       return send(res, 200, rows.map(r => ({ ...r, type: 'Player' })));
     }
 
-    // GET /api/events
     if (req.method === 'GET' && path === '/api/events') {
       const events = db.prepare('SELECT * FROM events ORDER BY id DESC').all();
       return send(res, 200, events.map(eventWithTeams));
     }
 
-    // POST /api/events  (auth)
     if (req.method === 'POST' && path === '/api/events') {
       const user = currentUser(req);
       if (!user) return send(res, 401, { error: 'Log in first' });
@@ -263,14 +284,12 @@ const server = http.createServer(async (req, res) => {
       const event = getEvent(id);
       if (!event) return send(res, 404, { error: 'Event not found' });
 
-      // GET /api/events/:id
       if (req.method === 'GET' && !action) return send(res, 200, event);
 
       const user = currentUser(req);
       if (!user) return send(res, 401, { error: 'Log in first' });
       const isOwner = event.owner_id === user.id;
 
-      // DELETE /api/events/:id  (owner)
       if (req.method === 'DELETE' && !action) {
         if (!isOwner) return send(res, 403, { error: 'Only the organizer can delete this tournament' });
         db.prepare('DELETE FROM registrations WHERE event_id = ?').run(id);
@@ -278,7 +297,6 @@ const server = http.createServer(async (req, res) => {
         return send(res, 200, { ok: true });
       }
 
-      // POST /api/events/:id/join
       if (req.method === 'POST' && action === 'join') {
         const { team } = await readBody(req);
         if (!team || !team.trim()) return send(res, 400, { error: 'Team name is required' });
@@ -291,12 +309,10 @@ const server = http.createServer(async (req, res) => {
         return send(res, 201, getEvent(id));
       }
 
-      // Bracket actions are for the organizer only.
       if (action === 'bracket' || action === 'result') {
         if (!isOwner) return send(res, 403, { error: 'Only the organizer can manage the bracket' });
       }
 
-      // POST /api/events/:id/bracket - generate
       if (req.method === 'POST' && action === 'bracket') {
         if (event.bracket) return send(res, 409, { error: 'Bracket already exists' });
         if (event.teams.length < 2) return send(res, 400, { error: 'Need at least 2 teams' });
@@ -304,13 +320,11 @@ const server = http.createServer(async (req, res) => {
         return send(res, 201, getEvent(id));
       }
 
-      // DELETE /api/events/:id/bracket - reset
       if (req.method === 'DELETE' && action === 'bracket') {
         saveBracket(id, null);
         return send(res, 200, getEvent(id));
       }
 
-      // POST /api/events/:id/result  { r, i, sa, sb }
       if (req.method === 'POST' && action === 'result') {
         const rounds = event.bracket;
         if (!rounds) return send(res, 400, { error: 'Generate the bracket first' });

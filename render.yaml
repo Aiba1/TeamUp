@@ -1,5 +1,4 @@
-# Render blueprint: one free web service running the Node server.
-# Free instances have no persistent disk: teamup.db is recreated with demo data after each restart or deploy.
+# сервер бесплатный, поэтому спит больше чем мы
 services:
   - type: web
     name: teamup

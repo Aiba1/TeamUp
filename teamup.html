@@ -44,10 +44,10 @@
   <div id="toast" role="status" aria-live="polite"></div>
 
 <script>
-/* ---------- API (backend: node server.js) ---------- */
+// 67
 let token = localStorage.getItem('teamup_token');
-let user = null;   // logged-in user from /api/me
-let events = [];   // events from /api/events
+let user = null;
+let events = [];
 
 async function api(path, method = 'GET', body) {
   const res = await fetch('/api' + path, {
@@ -61,7 +61,6 @@ async function api(path, method = 'GET', body) {
 }
 function setToken(t) { token = t; t ? localStorage.setItem('teamup_token', t) : localStorage.removeItem('teamup_token'); }
 
-/* ---------- Demo data for player search ---------- */
 const SPORTS = ['Basketball', 'Football', 'Volleyball', 'Tennis', 'Esports'];
 const LEVELS = ['Beginner', 'Intermediate', 'Advanced'];
 const TIMES = ['Mornings', 'Evenings', 'Weekends'];
@@ -80,11 +79,11 @@ const seed = {
     { name: 'Pixel Squad', sport: 'Esports', level: 'Intermediate', availability: 'Evenings', role: 'Looking for 1 player', type: 'Team' },
   ],
 };
-// Demo players and teams. Real users who tick "Show me in player search" come from /api/players.
 const db = structuredClone(seed);
 let players = [];
+let notes = [];
+let inviter = null;
 
-/* ---------- Helpers ---------- */
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const day = d => new Date(d + 'T00:00');
@@ -113,10 +112,10 @@ const head = (kicker, title, sub = '', side = '') => `
 const wrap = html => `<div class="wrap page">${html}</div>`;
 const byDate = list => [...list].sort((a, b) => a.date.localeCompare(b.date));
 
-/* ---------- Bracket view (bracket is generated and stored by the server) ---------- */
 const champion = rounds => rounds[rounds.length - 1][0].w;
 const roundName = (r, total) => total - r === 1 ? 'Final' : total - r === 2 ? 'Semi-finals' : total - r === 3 ? 'Quarter-finals' : `Round ${r + 1}`;
 
+// кто прочитал тот лох
 function bracketHTML(t, editable) {
   const rounds = t.bracket;
   if (!rounds) return `<div class="no-bracket">No bracket yet.${editable ? ' Generate it once at least 2 teams have signed up.' : ' The organizer will publish it when registration closes.'}</div>`;
@@ -165,7 +164,6 @@ function bracketHTML(t, editable) {
   </div>`;
 }
 
-/* ---------- Sport artwork: court / pitch markings drawn as SVG ---------- */
 const COURTS = {
   Basketball: `<rect x="20" y="20" width="360" height="180"/><line x1="200" y1="20" x2="200" y2="200"/><circle cx="200" cy="110" r="28"/><circle cx="200" cy="110" r="9"/>
     <rect x="20" y="80" width="72" height="60"/><circle cx="92" cy="110" r="28"/><path d="M20 36 H52 A82 82 0 0 1 52 184 H20"/><circle cx="34" cy="110" r="5" class="hot"/>
@@ -185,7 +183,6 @@ const COURTS = {
 const art = (sport, cls = '') => `<div class="art art-${COURTS[sport] ? sport : 'Basketball'} ${cls}" aria-hidden="true">
   <svg viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice">${COURTS[sport] || COURTS.Basketball}</svg></div>`;
 
-/* ---------- Components ---------- */
 function tournamentTable(list, emptyText) {
   return `
   <div class="sheet">
@@ -205,7 +202,6 @@ function tournamentRow(t) {
   </a>`;
 }
 
-/* ---------- Pages ---------- */
 const pages = {
   home() {
     const upcoming = byDate(events).slice(0, 4);
@@ -416,12 +412,41 @@ const pages = {
             <label class="check"><input type="checkbox" name="listed" ${u.listed ? 'checked' : ''}> Show me in player search</label>
             <div class="row-btns"><button class="btn">Save profile</button><button type="button" id="logout" class="btn line">Log out</button></div>
           </form>
+          <div class="form" style="margin-top:24px">
+            <p class="kicker">Invite link</p>
+            <p class="muted" style="font-size:.875rem">Send it to a friend. When they open it and accept, you get a notification.</p>
+            <div><button type="button" id="share-invite" class="btn line">Share invite link</button></div>
+          </div>
         </div>
         <div>
           <div class="page-head"><div><p class="kicker">Created or joined</p><h2 class="display h2">My tournaments</h2></div><a href="#/create" class="btn line sm">New tournament</a></div>
           <div style="margin-top:-2px">${tournamentTable(mine, 'You haven’t created or joined a tournament yet.')}</div>
         </div>
       </div>`);
+  },
+
+  notifications() {
+    if (!user) return authGate('see notifications');
+    return wrap(`
+      ${head('Notifications', 'Notifications')}
+      <div class="sheet">${notes.map(n => `
+        <div class="trow" style="grid-template-columns:1fr auto">
+          <p class="name">${n.read ? '' : '● '}${esc(n.text)}</p>
+          <span class="muted mono">${new Date(n.created_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
+        </div>`).join('') || '<p class="empty">No notifications yet.</p>'}
+      </div>`);
+  },
+
+  invite() {
+    if (!inviter) return pages.notfound();
+    const own = user && user.id === inviter.id;
+    return wrap(`<div class="gate">
+      <p class="kicker">Invite</p>
+      <h1 class="display h2">${esc(inviter.name)} invites you to their team</h1>
+      <p class="muted" style="margin-top:8px">${own ? 'This is your own invite link. Share it with someone else.' : user ? 'Accept and they will get a notification.' : 'Log in or sign up first.'}</p>
+      <div class="row-btns">${own ? '<a href="#/profile" class="btn line">Back to profile</a>'
+        : user ? '<button id="accept-invite" class="btn">Accept invite</button>'
+        : '<a href="#/login" class="btn">Log in</a><a href="#/signup" class="btn line">Sign up</a>'}</div></div>`);
   },
 
   notfound() {
@@ -452,7 +477,6 @@ function authGate(what) {
     <div class="row-btns"><a href="#/login" class="btn">Log in</a><a href="#/signup" class="btn line">Sign up</a></div></div>`);
 }
 
-/* ---------- Page behaviour ---------- */
 const after = {
   tournaments(sport) {
     if (SPORTS.includes(sport)) $('#f-sport').value = sport;
@@ -526,11 +550,19 @@ const after = {
             <div><span>Level</span>${p.level}</div>
             <div><span>Free</span>${p.availability}</div>
           </div>
-          <button data-contact="${esc(p.name)}" class="btn line sm block">${p.type === 'Team' ? 'Ask to join' : 'Invite to team'}</button>
+          ${user && p.id === user.id ? '<p class="muted mono" style="text-align:center">This is you</p>'
+            : p.id ? `<button data-invite="${p.id}" data-name="${esc(p.name)}" class="btn line sm block">Invite to team</button>`
+            : `<button data-contact="${esc(p.name)}" class="btn line sm block">${p.type === 'Team' ? 'Ask to join' : 'Invite to team'}</button>`}
         </article>`).join('') || '<p class="empty">Nobody matches these filters.</p>';
       document.querySelectorAll('[data-contact]').forEach(b => b.onclick = () => {
         if (!user) return location.hash = '#/login';
         b.textContent = 'Request sent'; b.disabled = true; toast(`Request sent to ${b.dataset.contact}`);
+      });
+      document.querySelectorAll('[data-invite]').forEach(b => b.onclick = () => {
+        if (!user) return location.hash = '#/login';
+        api('/invites', 'POST', { to: +b.dataset.invite })
+          .then(() => { b.textContent = 'Invited'; b.disabled = true; toast(`Invite sent to ${b.dataset.name}`); })
+          .catch(err => toast(err.message));
       });
     };
     ['#s-q', '#s-type', '#s-sport', '#s-level', '#s-av'].forEach(s => $(s).addEventListener('input', draw));
@@ -539,6 +571,13 @@ const after = {
 
   login() { authAfter(); }, signup() { authAfter(); },
 
+  invite() {
+    $('#accept-invite')?.addEventListener('click', e =>
+      api('/invites', 'POST', { from: inviter.id, link: true })
+        .then(() => { e.target.textContent = 'Accepted'; e.target.disabled = true; toast(`${inviter.name} got your answer`); })
+        .catch(err => toast(err.message)));
+  },
+
   profile() {
     $('#profile-form')?.addEventListener('submit', e => {
       e.preventDefault();
@@ -546,6 +585,11 @@ const after = {
       api('/profile', 'PUT', { ...d, listed: !!d.listed })
         .then(u => { user = u; toast('Profile saved'); })
         .catch(err => toast(err.message));
+    });
+    $('#share-invite')?.addEventListener('click', async () => {
+      const url = `${location.origin}/#/invite/${user.id}`;
+      if (navigator.share) return navigator.share({ title: 'TeamUp', text: `${user.name} invites you to TeamUp`, url }).catch(() => {});
+      await navigator.clipboard.writeText(url).then(() => toast('Invite link copied'), () => prompt('Copy this link', url));
     });
     $('#logout')?.addEventListener('click', async () => {
       await api('/logout', 'POST').catch(() => {});
@@ -560,22 +604,26 @@ function authAfter() {
     const d = Object.fromEntries(new FormData(e.target));
     const path = e.target.dataset.mode === 'signup' ? '/register' : '/login';
     api(path, 'POST', d)
-      .then(async res => { setToken(res.token); user = await api('/me'); toast(`Logged in as ${user.name}`); location.hash = '#/tournaments'; })
+      .then(async res => { setToken(res.token); user = await api('/me'); toast(`Logged in as ${user.name}`); location.hash = sessionStorage.getItem('next') || '#/tournaments'; sessionStorage.removeItem('next'); })
       .catch(err => toast(err.message));
   });
 }
 
-/* ---------- Router ---------- */
 function renderAuth() {
   $('#auth-area').innerHTML = user
-    ? `<a href="#/profile" class="me"><span class="ava" style="width:30px;height:30px;font-size:1rem">${esc(user.name[0].toUpperCase())}</span>${esc(user.name)}</a>`
+    ? `<a href="#/notifications" class="me" title="Notifications" aria-label="Notifications">🔔${user.unread ? ` <b>${user.unread}</b>` : ''}</a><a href="#/profile" class="me"><span class="ava" style="width:30px;height:30px;font-size:1rem">${esc(user.name[0].toUpperCase())}</span>${esc(user.name)}</a>`
     : `<a href="#/login" class="btn line sm">Log in</a><a href="#/signup" class="btn sm">Sign up</a>`;
 }
+// не трогай, оно само работает, мы сами в шоке
 async function route() {
   const [name = '', arg] = location.hash.replace(/^#\/?/, '').split('/');
   try { events = await api('/events'); } catch { events = []; toast('Server is not running: node server.js'); }
   const page = name === '' ? 'home' : name;
   if (page === 'search') players = await api('/players').catch(() => []);
+  if (page === 'invite') inviter = await api(`/users/${arg}`).catch(() => null);
+  if (page === 'invite' && !token) sessionStorage.setItem('next', location.hash);
+  if (page === 'notifications' && user) notes = await api('/notifications').catch(() => []);
+  if (token) user = await api('/me').catch(() => null);
   const known = Object.hasOwn(pages, page);
   $('#app').innerHTML = (known ? pages[page] : pages.notfound)(arg);
   if (known) after[page]?.(arg);
@@ -583,7 +631,6 @@ async function route() {
   document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('active', a.dataset.nav === page));
 }
 window.addEventListener('hashchange', () => { route(); window.scrollTo(0, 0); });
-// restore session from saved token, then render
 (token ? api('/me').then(u => user = u).catch(() => setToken(null)) : Promise.resolve()).then(route);
 </script>
 </body>
