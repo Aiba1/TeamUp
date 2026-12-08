@@ -493,8 +493,9 @@ const after = {
     const t = findT(id); if (!t) return;
     $('#share-invite')?.addEventListener('click', async () => {
       const url = `${location.origin}/#/invite/${t.id}-${user.id}`;
-      if (navigator.share) return navigator.share({ title: t.name, text: `${user.name} invites you to ${t.name}`, url }).catch(() => {});
-      await navigator.clipboard.writeText(url).then(() => toast('Invite link copied'), () => prompt('Copy this link', url));
+      const text = `${user.name} invites you to ${t.name}: ${url}`;
+      if (navigator.share) return navigator.share({ text }).catch(() => {});
+      await navigator.clipboard.writeText(text).then(() => toast('Invite link copied'), () => prompt('Copy this link', url));
     });
     $('#join-form')?.addEventListener('submit', e => {
       e.preventDefault();
