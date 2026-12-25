@@ -11,6 +11,7 @@ const LOCK_HOURS = 5;
 const MAX_MEMBERS = 15;
 const TEAM_LOGOS = 10;
 const MAX_LOGIN_ATTEMPTS = 10;
+const MVP_VOTE_DAYS = 3;
 const SPORTS = ['Basketball', 'Football', 'Volleyball', 'Tennis', 'Esports'];
 const LEVELS = ['Beginner', 'Intermediate', 'Advanced'];
 const TIMES = ['Mornings', 'Evenings', 'Weekends'];
@@ -57,6 +58,20 @@ db.exec(`
     registration_id INTEGER NOT NULL REFERENCES registrations(id) ON DELETE CASCADE,
     user_id INTEGER NOT NULL REFERENCES users(id),
     PRIMARY KEY (registration_id, user_id)
+  );
+  CREATE TABLE IF NOT EXISTS predictions (
+    event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+    round INTEGER NOT NULL,
+    slot INTEGER NOT NULL,
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    side TEXT NOT NULL,
+    PRIMARY KEY (event_id, round, slot, user_id)
+  );
+  CREATE TABLE IF NOT EXISTS mvp_votes (
+    event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    player_id INTEGER NOT NULL REFERENCES users(id),
+    PRIMARY KEY (event_id, user_id)
   );
 `);
 
@@ -158,12 +173,57 @@ function getTeams(eventId, viewer) {
     ...(viewer && viewer.id === t.user_id ? { code } : {}),
   }));
 }
+function getPredictions(eventId, rounds, viewer) {
+  const rows = db.prepare('SELECT p.*, u.name FROM predictions p JOIN users u ON u.id = p.user_id WHERE p.event_id = ?').all(eventId);
+  const votes = {}, mine = {}, leaders = {};
+  for (const p of rows) {
+    const match = rounds[p.round][p.slot];
+    const key = `${p.round}-${p.slot}`;
+    votes[key] ??= { a: 0, b: 0 };
+    votes[key][p.side]++;
+    if (p.user_id === viewer?.id) mine[key] = p.side;
+    if (!match.w) continue;
+    const leader = leaders[p.user_id] ??= { id: p.user_id, name: p.name, correct: 0, total: 0 };
+    leader.total++;
+    if (match[p.side] === match.w) leader.correct++;
+  }
+  return { votes, mine, leaders: Object.values(leaders).sort((x, y) => y.correct - x.correct || x.total - y.total).slice(0, 5) };
+}
+function getMvp(event, viewer) {
+  const votes = db.prepare(`SELECT u.id, u.name, COUNT(*) AS votes FROM mvp_votes v JOIN users u ON u.id = v.player_id
+    WHERE v.event_id = ? GROUP BY u.id ORDER BY votes DESC, MIN(v.rowid)`).all(event.id);
+  const mine = viewer && db.prepare('SELECT player_id FROM mvp_votes WHERE event_id = ? AND user_id = ?').get(event.id, viewer.id);
+  return { votes, mine: mine?.player_id ?? null, open: Date.now() < startsAt(event) + MVP_VOTE_DAYS * 24 * 3600 * 1000 };
+}
+function playerStats(userId) {
+  const games = db.prepare(`SELECT e.id, e.date, e.time, e.bracket, r.team FROM members m
+    JOIN registrations r ON r.id = m.registration_id JOIN events e ON e.id = r.event_id WHERE m.user_id = ? AND e.bracket IS NOT NULL`).all(userId)
+    .map(g => ({ ...g, winner: champion(JSON.parse(g.bracket)) }))
+    .filter(g => g.winner);
+  const guesses = db.prepare('SELECT p.round, p.slot, p.side, e.bracket FROM predictions p JOIN events e ON e.id = p.event_id WHERE p.user_id = ?').all(userId);
+  return {
+    played: games.length,
+    won: games.filter(g => g.winner === g.team).length,
+    mvp: games.filter(g => getMvp(g).votes[0]?.id === userId).length,
+    predicted: guesses.filter(p => {
+      const match = JSON.parse(p.bracket)[p.round][p.slot];
+      return match.w && match.w === match[p.side];
+    }).length,
+  };
+}
+function clearVotes(eventId) {
+  db.prepare('DELETE FROM predictions WHERE event_id = ?').run(eventId);
+  db.prepare('DELETE FROM mvp_votes WHERE event_id = ?').run(eventId);
+}
 function eventWithTeams(e, viewer) {
+  const bracket = e.bracket ? JSON.parse(e.bracket) : null;
   const registrations = getTeams(e.id, viewer);
   const start = startsAt(e);
   return {
     ...e,
-    bracket: e.bracket ? JSON.parse(e.bracket) : null,
+    bracket,
+    predictions: bracket ? getPredictions(e.id, bracket, viewer) : null,
+    mvp: champion(bracket) ? getMvp(e, viewer) : null,
     teams: registrations.map(r => r.team),
     registrations,
     started: Date.now() >= start,
@@ -250,7 +310,7 @@ function seedDemo() {
       const teamId = addTeam(id, team, captain);
       others.forEach(p => addMember(teamId, p));
     }
-    if (!played) return;
+    if (!played) return id;
     const rounds = makeBracket(teams);
     rounds.slice(0, played).forEach((round, r) => round.forEach((match, i) => {
       if (match.w) return;
@@ -258,9 +318,16 @@ function seedDemo() {
       setWinner(rounds, r, i, match.a);
     }));
     saveBracket(id, rounds);
+    return id;
   }
+  function addPredictions(eventId, userId, picks) {
+    for (const [key, side] of Object.entries(picks))
+      db.prepare('INSERT INTO predictions (event_id, round, slot, user_id, side) VALUES (?, ?, ?, ?, ?)').run(eventId, ...key.split('-').map(Number), userId, side);
+  }
+  const addMvpVote = (eventId, userId, playerId) =>
+    db.prepare('INSERT INTO mvp_votes (event_id, user_id, player_id) VALUES (?, ?, ?)').run(eventId, userId, playerId);
 
-  addTournament({ name: 'Campus Basketball Cup', sport: 'Basketball', days: 0, location: 'Almaty Sports Arena', description: 'Annual university basketball cup. 5v5, FIBA rules.',
+  const cup = addTournament({ name: 'Campus Basketball Cup', sport: 'Basketball', days: 0, location: 'Almaty Sports Arena', description: 'Annual university basketball cup. 5v5, FIBA rules.',
     teams: ['North Stars', 'Falcons', 'Wildcats', 'Titans', 'Raptors', 'Wolves', 'Eagles'],
     rosters: { 'North Stars': [player, aruzhan, timur], Falcons: [daniyar] }, played: 2 });
   addTournament({ name: 'Almaty Amateur League', sport: 'Football', days: 5, time: '12:00', location: 'Central Football Field', description: 'Weekend 7-a-side league for amateur teams.',
@@ -272,14 +339,23 @@ function seedDemo() {
   addTournament({ name: 'Doubles Tennis Day', sport: 'Tennis', days: 16, time: '09:00', location: 'City Tennis Club', max: 4, description: 'One-day doubles knockout.',
     teams: ['Kim / Lee', 'Smith / Ono'] });
 
-  addTournament({ name: 'Streetball Night', sport: 'Basketball', days: -14, time: '18:00', location: 'Dostyk Court', max: 4, description: 'Open air 3v3 under the lights.',
+  const streetball = addTournament({ name: 'Streetball Night', sport: 'Basketball', days: -14, time: '18:00', location: 'Dostyk Court', max: 4, description: 'Open air 3v3 under the lights.',
     teams: ['North Stars', 'Wolves', 'Eagles', 'Titans'], rosters: { 'North Stars': [player, aruzhan, timur] }, played: 2 });
-  addTournament({ name: 'Autumn Volleyball Cup', sport: 'Volleyball', days: -30, location: 'University Sports Hall', max: 4, description: 'Mixed teams, one day.',
+  const volleyball = addTournament({ name: 'Autumn Volleyball Cup', sport: 'Volleyball', days: -30, location: 'University Sports Hall', max: 4, description: 'Mixed teams, one day.',
     teams: ['Net Ninjas', 'Spikers', 'Aces', 'Sky High'], rosters: { Spikers: [player, madina], 'Net Ninjas': [aruzhan] }, played: 2 });
   addTournament({ name: 'City Futsal Cup', sport: 'Football', days: -45, location: 'Central Football Field', max: 4, description: 'Indoor 5-a-side.',
     teams: ['FC Steppe', 'Red Lions', 'Atlas', 'Dynamo'], rosters: { 'FC Steppe': [daniyar], 'Red Lions': [player, timur] }, played: 2 });
   addTournament({ name: 'Campus Esports Night', sport: 'Esports', days: -60, time: '19:00', location: 'Student Center', max: 4, description: 'Best of 3, team of five.',
     teams: ['Pixel Squad', 'Lag Legends', 'Respawn', 'Night Owls'], rosters: { 'Lag Legends': [player, daniyar] }, played: 2 });
+
+  addPredictions(cup, aruzhan, { '0-1': 'a', '0-2': 'a', '0-3': 'a', '1-0': 'a', '1-1': 'b', '2-0': 'a' });
+  addPredictions(cup, madina, { '0-1': 'a', '0-2': 'b', '0-3': 'a', '1-0': 'a', '2-0': 'a' });
+  addPredictions(cup, daniyar, { '0-1': 'b', '0-2': 'a', '1-1': 'a', '2-0': 'b' });
+  addMvpVote(streetball, aruzhan, player);
+  addMvpVote(streetball, timur, player);
+  addMvpVote(streetball, player, aruzhan);
+  addMvpVote(volleyball, madina, aruzhan);
+  addMvpVote(volleyball, player, aruzhan);
 }
 
 if (db.prepare('SELECT COUNT(*) AS n FROM events').get().n === 0) seedDemo();
@@ -292,6 +368,10 @@ function send(res, status, data) {
   res.writeHead(status, { 'Content-Type': 'application/json' });
   res.end(JSON.stringify(data));
 }
+const viewers = new Set();
+const tellViewers = text => viewers.forEach(res => res.write(text));
+setInterval(() => tellViewers(': still here\n\n'), 25_000).unref();
+
 async function readBody(req) {
   req.setEncoding('utf8');
   let body = '';
@@ -305,10 +385,18 @@ async function readBody(req) {
 // тут был express, но он ушёл за хлебом
 const server = http.createServer(async (req, res) => {
   const path = req.url.split('?')[0];
-  const m = path.match(/^\/api\/events\/(\d+)(?:\/(join|bracket|result))?$/);
+  const m = path.match(/^\/api\/events\/(\d+)(?:\/(join|bracket|result|predict|mvp))?$/);
 
   try {
     const body = await readBody(req);
+
+    if (req.method === 'GET' && path === '/api/live') {
+      res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no' });
+      res.write(': hello\n\n');
+      viewers.add(res);
+      return res.on('close', () => viewers.delete(res));
+    }
+    if (req.method !== 'GET') res.on('finish', () => { if (res.statusCode < 300) tellViewers('data: changed\n\n'); });
 
     if (req.method === 'GET' && (path === '/' || path === '/index.html')) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
@@ -365,6 +453,13 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && um) {
       const u = db.prepare('SELECT id, name, sport FROM users WHERE id = ?').get(um[1]);
       return u ? send(res, 200, u) : send(res, 404, { error: 'User not found' });
+    }
+
+    const cm = path.match(/^\/api\/users\/(\d+)\/card$/);
+    if (req.method === 'GET' && cm) {
+      const player = db.prepare(`SELECT id, name, sport, level, role, listed, ${AVATAR_SQL} FROM users WHERE id = ?`).get(cm[1]);
+      if (!player || (!player.listed && currentUser(req)?.id !== player.id)) return send(res, 404, { error: 'Player not found' });
+      return send(res, 200, { ...player, ...playerStats(player.id) });
     }
 
     if (req.method === 'POST' && path === '/api/invites') {
@@ -578,6 +673,27 @@ const server = http.createServer(async (req, res) => {
         return send(res, 201, getEvent(id, user));
       }
 
+      if (req.method === 'POST' && action === 'predict') {
+        const { r, i, side } = body;
+        const match = Number.isInteger(r) && Number.isInteger(i) && event.bracket?.[r]?.[i];
+        if (!match) return send(res, 400, { error: 'Match not found' });
+        if (isOwner) return send(res, 403, { error: 'Organizers enter the scores, so they cannot predict' });
+        if (side !== 'a' && side !== 'b') return send(res, 400, { error: 'Pick one of the two teams' });
+        if (!match.a || !match.b || match.w) return send(res, 400, { error: 'Predictions for this match are closed' });
+        db.prepare('INSERT OR REPLACE INTO predictions (event_id, round, slot, user_id, side) VALUES (?, ?, ?, ?, ?)').run(id, r, i, user.id, side);
+        return send(res, 200, getEvent(id, user));
+      }
+
+      if (req.method === 'POST' && action === 'mvp') {
+        if (!event.mvp) return send(res, 400, { error: 'The tournament is not finished yet' });
+        if (!event.mvp.open) return send(res, 400, { error: 'MVP voting is closed' });
+        if (!teamOf(event, user.id)) return send(res, 403, { error: 'Only players of this tournament can vote' });
+        if (body.player === user.id) return send(res, 400, { error: "You can't vote for yourself" });
+        if (!Number.isInteger(body.player) || !teamOf(event, body.player)) return send(res, 400, { error: 'Choose a player of this tournament' });
+        db.prepare('INSERT OR REPLACE INTO mvp_votes (event_id, user_id, player_id) VALUES (?, ?, ?)').run(id, user.id, body.player);
+        return send(res, 200, getEvent(id, user));
+      }
+
       if (action === 'bracket' || action === 'result') {
         if (!isOwner) return send(res, 403, { error: 'Only the organizer can manage the bracket' });
       }
@@ -591,6 +707,7 @@ const server = http.createServer(async (req, res) => {
 
       if (req.method === 'DELETE' && action === 'bracket') {
         saveBracket(id, null);
+        clearVotes(id);
         db.prepare("DELETE FROM notifications WHERE event_id = ? AND kind = 'award'").run(id);
         return send(res, 200, getEvent(id, user));
       }

@@ -1,6 +1,32 @@
 # TeamUp
 Project name: TeamUp  Problem: Athletes, team captains, and tournament organizers face fragmented communication (Telegram/WhatsApp chats), lost schedules, manual bracket generation, and difficulty finding available teammates or local sports events
 
+Live: https://teamup-lonx.onrender.com
+
+## What you can do in TeamUp
+
+**If you organize**
+- Create a tournament: sport, date, place and how many teams can join.
+- Press one button and the bracket is ready. No drawing on paper.
+- Enter the score and the winner moves to the next round.
+
+**If you play**
+- Register a team, pick one of 10 logos and send your friends an invite link.
+- Change the team until 5 hours before the start. After that everything is locked, so there are no surprises.
+- No fifth player? Search by sport, level and free time, then invite someone.
+- Set up your profile: choose an avatar or upload your own photo.
+
+**If you just watch**
+- Open the tournament on your phone. New scores appear by themselves, no need to refresh the page.
+- Guess who wins each match and see who predicts best. For this you need an account.
+- When the final is over, everybody who has the page open sees the champion and confetti.
+
+**After the game**
+- Players vote for the MVP, the best player of the tournament.
+- Everyone gets a certificate to print or save as PDF.
+- Badges for 3, 5 and 7 tournaments, and separate ones for wins.
+- A player card with a rating, like in football games. Download it and show it off.
+
 ## How to run
 
 Needs **Node 22 or newer** (the server uses the built-in `node:sqlite`, nothing to install).
@@ -65,4 +91,8 @@ The settings are also in `render.yaml`. A free instance sleeps after 15 minutes 
 | GET | /api/notifications | token | last 50, marks them as read |
 | POST | /api/events/:id/bracket | organizer | generate bracket (closes registration) |
 | DELETE | /api/events/:id/bracket | organizer | reset bracket |
+| POST | /api/events/:id/predict | token, not the organizer | r, i, side: a or b; until the match has a result |
+| POST | /api/events/:id/mvp | player of the tournament | player; for 3 days after the start, once there is a champion |
+| GET | /api/users/:id/card | | public player card: played, won, mvp, predicted |
+| GET | /api/live | | event stream, sends `changed` after every update |
 | POST | /api/events/:id/result | organizer | `{ r, i, sa, sb }` save a match score |

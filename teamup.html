@@ -85,6 +85,8 @@ const demoTeams = [
 let players = [];
 let notes = [];
 let inviter = null;
+let card = null;
+const champions = new Map();
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -378,6 +380,7 @@ const pages = {
           ${bracketHTML(t, owner)}
         </div>
       </section>
+      ${t.bracket ? `<section class="fun">${predictionsHTML(t, owner)}${mvpHTML(t)}</section>` : ''}
       ${captain ? dialog('logo-dialog', 'Team logo', `
         <div class="ava-list logos">${Array.from({ length: 10 }, (_, i) => `<button type="button" data-logo="${i + 1}" class="${mine.logo === i + 1 ? 'on' : ''}" aria-label="Use logo ${i + 1}"><img src="/logos/${i + 1}.svg" alt=""></button>`).join('')}</div>`) : ''}`);
   },
@@ -455,6 +458,7 @@ const pages = {
         <div class="who-btns">
           <button class="btn sm" data-open="account-dialog">Account</button>
           <button class="btn line sm" data-open="profile-dialog">Edit profile</button>
+          <a class="btn line sm" href="#/player/${u.id}">Player card</a>
           <button class="btn line sm" id="logout">Log out</button>
         </div>
       </section>
@@ -486,6 +490,27 @@ const pages = {
           <p class="error" role="alert"></p>
           <button class="btn">Save account</button>
         </form>`)}`);
+  },
+
+  player() {
+    if (!card) return pages.notfound();
+    return wrap(`
+      <a href="#/search" class="back">← Players & teams</a>
+      <div class="player">
+        <canvas id="card" width="600" height="860" role="img" aria-label="${esc(card.name)}, rating ${rating(card)}, ${card.played} played, ${card.won} won, ${card.mvp} MVP, ${card.predicted} correct predictions"></canvas>
+        <div>
+          <p class="kicker">Player card</p>
+          <h1 class="display h1">${esc(card.name)}</h1>
+          <p class="lead">Rating ${rating(card)}. It grows with every finished tournament.</p>
+          <div class="points">
+            <div><b>+2</b> for a tournament</div>
+            <div><b>+5</b> for a win</div>
+            <div><b>+4</b> for an MVP title</div>
+            <div><b>+1</b> for a correct prediction</div>
+          </div>
+          <button id="save-card" class="btn">Download card</button>
+        </div>
+      </div>`);
   },
 
   awards() {
@@ -561,6 +586,107 @@ const noteLink = n => n.kind === 'award' ? `#/certificate/${n.event_id}`
   : n.kind === 'invite' ? `#/invite/${n.event_id}-${n.from_id}`
   : `#/tournament/${n.event_id}`;
 
+function predictionsHTML(t, owner) {
+  const { votes, mine, leaders } = t.predictions;
+  const open = t.bracket.flatMap((round, r) => round.map((m, i) => ({ ...m, r, i })).filter(m => m.a && m.b && !m.w));
+  const matchHTML = m => {
+    const key = `${m.r}-${m.i}`;
+    const count = votes[key] || { a: 0, b: 0 };
+    const pick = side => {
+      const percent = Math.round(count[side] / (count.a + count.b || 1) * 100);
+      return `<button data-pick="${key}-${side}" class="pick ${mine[key] === side ? 'on' : ''}" style="--share:${percent}%" aria-pressed="${mine[key] === side}" ${owner ? 'disabled' : ''}>
+        ${teamLogo(t.registrations.find(x => x.team === m[side]))}<span class="tm">${esc(m[side])}</span><b>${percent}%</b></button>`;
+    };
+    return `<div class="picks"><p class="round-name">${roundName(m.r, t.bracket.length)}</p>${pick('a')}${pick('b')}</div>`;
+  };
+  return `
+  <div>
+    <div class="sec-title"><h2 class="display h3">Predictions</h2><span class="mono muted">who will win?</span></div>
+    <p class="note">${owner ? 'You enter the scores, so only the others can predict.' : 'Pick a winner before the result is in. One point for every correct pick.'}</p>
+    ${open.map(matchHTML).join('') || '<p class="muted">No open matches right now.</p>'}
+    ${leaders.length ? `<h3 class="display h3 fun-sub">Best predictors</h3>
+    <ol class="leaders">${leaders.map((p, i) => `<li><span class="num">${i + 1}</span><span class="tm">${esc(p.name)}</span><b class="mono">${p.correct} of ${p.total}</b></li>`).join('')}</ol>` : ''}
+  </div>`;
+}
+
+function mvpHTML(t) {
+  if (!t.mvp) return '';
+  const { votes, mine, open } = t.mvp;
+  const canVote = open && myTeam(t);
+  const others = t.registrations.flatMap(r => r.members.filter(p => p.id !== user?.id).map(p => ({ ...p, team: r.team })));
+  return `
+  <div>
+    <div class="sec-title"><h2 class="display h3">MVP</h2><span class="mono muted">${open ? 'voting is open' : 'voting is closed'}</span></div>
+    <p class="note">${canVote ? 'Choose the best player of the tournament. You can change your vote.' : 'Players of this tournament choose the best one.'}</p>
+    ${canVote && others.length ? `<form id="mvp-form" class="mvp-form">
+      <select name="player" class="inp" aria-label="Best player">${others.map(p => `<option value="${p.id}" ${p.id === mine ? 'selected' : ''}>${esc(p.name)}, ${esc(p.team)}</option>`).join('')}</select>
+      <button class="btn">${mine ? 'Change vote' : 'Vote'}</button>
+    </form>` : ''}
+    ${votes.length ? `<ol class="leaders">${votes.map((p, i) => `<li><span class="num">${i ? i + 1 : '★'}</span><span class="tm">${esc(p.name)}</span><b class="mono">${p.votes} vote${p.votes === 1 ? '' : 's'}</b></li>`).join('')}</ol>` : '<p class="muted">No votes yet.</p>'}
+  </div>`;
+}
+
+function celebrate(t) {
+  const team = t.registrations.find(r => r.team === champion(t.bracket));
+  const colors = ['#e8602f', '#ece7da', '#6cc17e', '#f2c14e', '#5b8def'];
+  const confetti = Array.from({ length: 90 }, (_, i) =>
+    `<i style="left:${Math.random() * 100}%;background:${colors[i % colors.length]};animation-delay:${Math.random() * 1.5}s;animation-duration:${2.5 + Math.random() * 2}s"></i>`).join('');
+  const el = document.createElement('div');
+  el.className = 'party';
+  el.innerHTML = `<div class="confetti" aria-hidden="true">${confetti}</div>
+    <div class="party-box" role="status">
+      ${teamLogo(team)}
+      <p class="kicker">${esc(t.name)}</p>
+      <p class="display h1">${esc(champion(t.bracket))}</p>
+      <p>${team === myTeam(t) ? 'You are the champions!' : 'Champions of the tournament'}</p>
+      <button class="btn line">Close</button>
+    </div>`;
+  el.onclick = () => el.remove();
+  document.body.append(el);
+  setTimeout(() => el.remove(), 9000);
+}
+
+const rating = p => Math.min(99, 60 + p.played * 2 + p.won * 5 + p.mvp * 4 + p.predicted);
+const loadImage = src => new Promise((resolve, reject) => {
+  const img = new Image();
+  img.onload = () => resolve(img);
+  img.onerror = reject;
+  img.src = src;
+});
+async function drawCard(canvas, p) {
+  const badges = BADGES.filter(b => p[b.kind] >= b.need);
+  const [photo, ...icons] = await Promise.all([p.avatar, ...badges.map(b => `/badges/${b.icon}.svg`)].map(loadImage));
+  const ctx = canvas.getContext('2d');
+  const text = (value, x, y, size, color = '#ece7da', align = 'center') => {
+    ctx.font = `700 ${size}px ${getComputedStyle(document.documentElement).getPropertyValue('--display')}`;
+    ctx.fillStyle = color;
+    ctx.textAlign = align;
+    ctx.fillText(value, x, y, 520);
+  };
+  const back = ctx.createLinearGradient(0, 0, 600, 860);
+  back.addColorStop(0, p.won ? '#c9962f' : '#e8602f');
+  back.addColorStop(.55, '#3a2414');
+  back.addColorStop(1, '#0d1411');
+  ctx.fillStyle = back;
+  ctx.fillRect(0, 0, 600, 860);
+  ctx.strokeStyle = '#ece7da';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(20, 20, 560, 820);
+
+  text(rating(p), 50, 150, 120, '#ffffff', 'left');
+  text(p.sport.toUpperCase(), 52, 195, 30, '#ffffff', 'left');
+  text('TEAMUP', 550, 75, 34, '#ffffff', 'right');
+  ctx.drawImage(photo, 210, 100, 320, 320);
+  text(p.name.toUpperCase(), 300, 495, 62);
+  text([p.role, p.level].filter(Boolean).join(' · '), 300, 535, 26, '#c4beae');
+  [['PLAYED', p.played], ['WON', p.won], ['MVP', p.mvp], ['PREDICTED', p.predicted]].forEach(([label, value], i) => {
+    text(value, 105 + i * 130, 640, 64);
+    text(label, 105 + i * 130, 672, 22, '#c4beae');
+  });
+  icons.forEach((icon, i) => ctx.drawImage(icon, 300 - icons.length * 45 + i * 90 + 10, 725, 70, 70));
+  if (!icons.length) text('First badge after 3 tournaments', 300, 770, 26, '#8d8778');
+}
+
 function teamRow(t, team, i) {
   const captain = user && team.user_id === user.id;
   const canRemoveTeam = user && t.owner_id === user.id && !t.bracket && !t.locked;
@@ -569,7 +695,7 @@ function teamRow(t, team, i) {
     <summary><span class="num">${i + 1}</span>${teamLogo(team)}<span class="tm">${esc(team.team)}</span><span class="num">${team.members.length || ''}</span></summary>
     <ul class="roster">
       ${team.members.map(p => `
-        <li>${esc(p.name)}${p.id === team.user_id ? ' <em>captain</em>'
+        <li><a href="#/player/${p.id}">${esc(p.name)}</a>${p.id === team.user_id ? ' <em>captain</em>'
           : captain && !t.locked ? ` <button data-remove-player="${team.id}-${p.id}" aria-label="Remove ${esc(p.name)}">Remove</button>` : ''}</li>`).join('') || '<li class="muted">Players are not listed.</li>'}
       ${canRemoveTeam ? `<li><button data-remove-team="${team.id}">Remove team</button></li>` : ''}
     </ul>
@@ -660,6 +786,18 @@ const after = {
     const t = findT(id); if (!t) return;
     const mine = t.registrations.find(r => user && r.user_id === user.id);
     bindDialogs();
+    const winner = t.bracket && champion(t.bracket);
+    if (winner && champions.get(t.id) === null) celebrate(t);
+    champions.set(t.id, winner || null);
+    document.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => {
+      if (!user) return location.hash = '#/login';
+      const [r, i, side] = b.dataset.pick.split('-');
+      api(`/events/${t.id}/predict`, 'POST', { r: +r, i: +i, side }).then(redraw).catch(err => toast(err.message));
+    });
+    $('#mvp-form')?.addEventListener('submit', e => {
+      e.preventDefault();
+      api(`/events/${t.id}/mvp`, 'POST', { player: +e.target.player.value }).then(redraw).then(() => toast('Vote saved')).catch(err => toast(err.message));
+    });
     document.querySelectorAll('[data-logo]').forEach(b => b.onclick = () => {
       $('#logo-dialog').close();
       run(api(`/events/${t.id}/teams/${mine.id}`, 'PUT', { logo: +b.dataset.logo }), 'Logo saved');
@@ -702,18 +840,24 @@ const after = {
       if (!/^\d+$/.test(sa) || !/^\d+$/.test(sb)) return toast('Enter both scores');
       if (+sa === +sb) return toast('No draws in knockout');
       api(`/events/${t.id}/result`, 'POST', { r, i, sa, sb })
-        .then(async ev => {
-          const typed = [...document.querySelectorAll('.score')].map(x => [`[data-r="${x.dataset.r}"][data-i="${x.dataset.i}"][data-k="${x.dataset.k}"]`, x.value]);
-          await route();
-          typed.forEach(([selector, value]) => { if ($(selector)) $(selector).value = value; });
-          const c = champion(ev.bracket); if (c) toast(`${c} win the tournament`);
-        })
+        .then(redraw)
         .catch(err => toast(err.message));
     }));
   },
 
   create() { eventFormAfter(); },
   edit(id) { eventFormAfter(id); },
+
+  player() {
+    if (!card) return;
+    drawCard($('#card'), card).catch(() => toast('Could not draw the card'));
+    $('#save-card').onclick = () => {
+      const link = document.createElement('a');
+      link.download = 'teamup-card.png';
+      link.href = $('#card').toDataURL('image/png');
+      link.click();
+    };
+  },
 
   certificate() {
     $('#print-cert')?.addEventListener('click', () => window.print());
@@ -730,7 +874,7 @@ const after = {
         <article class="person">
           <div class="person-top">
             ${ava(p)}
-            <div><h3>${esc(p.name)}</h3><p class="role">${p.type}${p.role ? ' · ' + esc(p.role) : ''}</p></div>
+            <div><h3>${p.id ? `<a href="#/player/${p.id}">${esc(p.name)}</a>` : esc(p.name)}</h3><p class="role">${p.type}${p.role ? ' · ' + esc(p.role) : ''}</p></div>
           </div>
           <div class="facts">
             <div><span>Sport</span>${p.sport}</div>
@@ -821,6 +965,7 @@ async function route() {
   try { events = await api('/events'); } catch { events = []; toast('Server is not running: node server.js'); }
   const page = name === '' ? 'home' : name;
   await loadUser();
+  if (page === 'player') card = await api(`/users/${arg}/card`).catch(() => null);
   if (page === 'search') players = await api('/players').catch(() => []);
   if (page === 'invite') {
     const [ev, from, code] = String(arg).split('-');
@@ -837,6 +982,26 @@ async function route() {
   renderAuth();
   document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('active', a.dataset.nav === page));
 }
+async function redraw() {
+  const scores = [...document.querySelectorAll('.score')].map(x => [`[data-r="${x.dataset.r}"][data-i="${x.dataset.i}"][data-k="${x.dataset.k}"]`, x.value]);
+  const opened = [...document.querySelectorAll('.seeds details')].map(d => d.open);
+  await route();
+  scores.forEach(([selector, value]) => { if ($(selector)) $(selector).value = value; });
+  document.querySelectorAll('.seeds details').forEach((d, i) => { d.open = opened[i] ?? d.open; });
+}
+async function liveUpdate() {
+  const [page, id] = location.hash.replace(/^#\/?/, '').split('/');
+  if (page !== 'tournament') return;
+  if (document.activeElement.matches('input, select') || $('dialog[open]')) return scheduleUpdate(2000);
+  const fresh = await api(`/events/${id}`).catch(() => null);
+  if (fresh && location.hash === `#/tournament/${id}` && JSON.stringify(fresh) !== JSON.stringify(findT(id))) redraw();
+}
+const live = new EventSource('/api/live');
+function scheduleUpdate(ms) {
+  clearTimeout(live.timer);
+  live.timer = setTimeout(liveUpdate, ms);
+}
+live.onopen = live.onmessage = () => scheduleUpdate(150);
 window.addEventListener('hashchange', () => { route(); window.scrollTo(0, 0); });
 route();
 </script>
