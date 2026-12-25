@@ -5,6 +5,8 @@ Live: https://teamup-lonx.onrender.com
 
 ## What you can do in TeamUp
 
+![The organizer saves the final score and the phone shows the champion](docs/live.gif)
+
 **If you organize**
 - Create a tournament: sport, date, place and how many teams can join.
 - Press one button and the bracket is ready. No drawing on paper.
@@ -20,6 +22,8 @@ Live: https://teamup-lonx.onrender.com
 - Open the tournament on your phone. New scores appear by themselves, no need to refresh the page.
 - Guess who wins each match and see who predicts best. For this you need an account.
 - When the final is over, everybody who has the page open sees the champion and confetti.
+
+![Predictions, MVP vote and a player card](docs/fans.gif)
 
 **After the game**
 - Players vote for the MVP, the best player of the tournament.
