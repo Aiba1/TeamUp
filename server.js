@@ -82,6 +82,7 @@ db.exec(`
 `);
 
 const str = value => typeof value === 'string' ? value.trim() : '';
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const newCode = () => crypto.randomBytes(6).toString('hex');
 
 function hashPassword(password, salt = crypto.randomBytes(16).toString('hex')) {
@@ -319,7 +320,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && path === '/api/register') {
       const name = str(body.name), email = str(body.email).toLowerCase(), { password } = body;
       if (!name || !email || !password) return send(res, 400, { error: 'Name, email and password are required' });
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return send(res, 400, { error: 'Email is not valid' });
+      if (!EMAIL.test(email)) return send(res, 400, { error: 'Email is not valid' });
       if (typeof password !== 'string' || password.length < 8) return send(res, 400, { error: 'Password must be at least 8 characters' });
       if (db.prepare('SELECT id FROM users WHERE email = ?').get(email)) return send(res, 409, { error: 'Email already registered' });
       const { lastInsertRowid } = db.prepare('INSERT INTO users (name, email, password) VALUES (?, ?, ?)')
@@ -417,6 +418,34 @@ const server = http.createServer(async (req, res) => {
       if (!SPORTS.includes(sport) || !LEVELS.includes(level) || !TIMES.includes(availability)) return send(res, 400, { error: 'Choose sport, level and availability' });
       db.prepare('UPDATE users SET sport = ?, level = ?, availability = ?, role = ?, listed = ? WHERE id = ?')
         .run(sport, level, availability, String(role).trim().slice(0, 40), listed ? 1 : 0, user.id);
+      return send(res, 200, currentUser(req));
+    }
+
+    if (req.method === 'PUT' && path === '/api/account') {
+      const user = currentUser(req);
+      if (!user) return send(res, 401, { error: 'Log in first' });
+      const name = str(body.name), email = str(body.email).toLowerCase(), password = body.new_password || '';
+      if (!name || name.length > 60) return send(res, 400, { error: 'Name must be 1 to 60 characters' });
+      if (!EMAIL.test(email)) return send(res, 400, { error: 'Email is not valid' });
+      if (password && (typeof password !== 'string' || password.length < 8)) return send(res, 400, { error: 'Password must be at least 8 characters' });
+
+      if (email !== user.email || password) {
+        const attempts = loginAttempts.get(user.email) || 0;
+        if (attempts >= MAX_LOGIN_ATTEMPTS) return send(res, 429, { error: 'Too many attempts, try again in a minute' });
+        const saved = db.prepare('SELECT password FROM users WHERE id = ?').get(user.id).password;
+        if (!checkPassword(String(body.password ?? ''), saved)) {
+          loginAttempts.set(user.email, attempts + 1);
+          return send(res, 403, { error: 'Current password is wrong' });
+        }
+      }
+      if (db.prepare('SELECT id FROM users WHERE email = ? AND id != ?').get(email, user.id)) return send(res, 409, { error: 'Email already registered' });
+
+      db.prepare('UPDATE users SET name = ?, email = ? WHERE id = ?').run(name, email, user.id);
+      if (password) {
+        const token = (req.headers.authorization || '').replace('Bearer ', '');
+        db.prepare('UPDATE users SET password = ? WHERE id = ?').run(hashPassword(password), user.id);
+        db.prepare('DELETE FROM sessions WHERE user_id = ? AND token != ?').run(user.id, token);
+      }
       return send(res, 200, currentUser(req));
     }
 

@@ -216,6 +216,7 @@ select.inp { appearance: none; padding-right: 32px; background-image: linear-gra
 .profile { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 56px; }
 .profile .who { display: flex; gap: 14px; align-items: center; padding-bottom: 20px; margin-bottom: 22px; border-bottom: 2px solid var(--ink); }
 .profile .who .ava { width: 56px; height: 56px; font-size: 1.7rem; }
+.profile .account { margin-top: 32px; padding-top: 26px; border-top: 2px solid var(--ink); }
 .about-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; padding-top: 32px; }
 .about-grid p + p { margin-top: 14px; }
 .about-grid .lead { max-width: none; }
@@ -258,6 +259,10 @@ select.inp { appearance: none; padding-right: 32px; background-image: linear-gra
   .people { grid-template-columns: 1fr 1fr; }
   .filters.five { grid-template-columns: 1fr 1fr; }
   .filters.five .inp:first-child { grid-column: 1 / -1; }
+}
+@media (min-width: 761px) {
+  .profile .sheet-head, .profile .trow { grid-template-columns: 70px minmax(0, 1fr) 90px 120px 24px; }
+  .profile .sheet-head span:nth-child(3), .profile .trow .sport, .profile .trow .thumb { display: none; }
 }
 @media (max-width: 760px) {
   .nav { display: none; }

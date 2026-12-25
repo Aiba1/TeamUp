@@ -47,6 +47,7 @@ The settings are also in `render.yaml`. A free instance sleeps after 15 minutes 
 | POST | /api/logout | token | |
 | GET | /api/me | token | current user with profile |
 | PUT | /api/profile | token | sport, level, availability, role, listed |
+| PUT | /api/account | token | name, email, new_password; password (current) to change email or password |
 | GET | /api/players | - | users who chose "show me in player search" |
 | GET | /api/events | - | all tournaments with teams, players and bracket |
 | POST | /api/events | token | create (max teams 2-64, start not in the past, time is Almaty time) |

@@ -424,6 +424,15 @@ const pages = {
             <label class="check"><input type="checkbox" name="listed" ${u.listed ? 'checked' : ''}> Show me in player search</label>
             <div class="row-btns"><button class="btn">Save profile</button><button type="button" id="logout" class="btn line">Log out</button></div>
           </form>
+          <form id="account-form" class="form account">
+            <h2 class="display h3">Account</h2>
+            <label class="field"><span>Name</span><input name="name" class="inp" required maxlength="60" value="${esc(u.name)}" autocomplete="name"></label>
+            <label class="field"><span>Email</span><input name="email" type="email" class="inp" required value="${esc(u.email)}" autocomplete="email"></label>
+            <label class="field"><span>New password</span><input name="new_password" type="password" minlength="8" class="inp" placeholder="Leave empty to keep the old one" autocomplete="new-password"></label>
+            <label class="field"><span>Current password</span><input name="password" type="password" class="inp" autocomplete="current-password"></label>
+            <p class="hint" style="margin-top:-10px">Needed only to change the email or password.</p>
+            <div><button class="btn">Save account</button></div>
+          </form>
         </div>
         <div>
           <div class="page-head"><div><p class="kicker">Created or joined</p><h2 class="display h2">My tournaments</h2></div><a href="#/create" class="btn line sm">New tournament</a></div>
@@ -707,6 +716,12 @@ const after = {
       const d = Object.fromEntries(new FormData(e.target));
       api('/profile', 'PUT', { ...d, listed: !!d.listed })
         .then(u => { user = u; toast('Profile saved'); })
+        .catch(err => toast(err.message));
+    });
+    $('#account-form')?.addEventListener('submit', e => {
+      e.preventDefault();
+      api('/account', 'PUT', Object.fromEntries(new FormData(e.target)))
+        .then(async () => { await route(); toast('Account saved'); })
         .catch(err => toast(err.message));
     });
     $('#logout')?.addEventListener('click', async () => {
