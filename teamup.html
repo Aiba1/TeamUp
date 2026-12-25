@@ -16,6 +16,7 @@
         <a href="#/tournaments" data-nav="tournaments">Tournaments</a>
         <a href="#/search" data-nav="search">Players &amp; teams</a>
         <a href="#/create" data-nav="create">New tournament</a>
+        <a href="#/awards" data-nav="awards">Awards</a>
         <a href="#/about" data-nav="about">About</a>
       </nav>
       <div id="auth-area" class="auth"></div>
@@ -24,6 +25,7 @@
       <a href="#/tournaments" data-nav="tournaments">Tournaments</a>
       <a href="#/search" data-nav="search">Players</a>
       <a href="#/create" data-nav="create">New</a>
+      <a href="#/awards" data-nav="awards">Awards</a>
       <a href="#/about" data-nav="about">About</a>
     </nav>
   </header>
@@ -56,7 +58,7 @@ async function api(path, method = 'GET', body) {
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await res.json();
-  if (!res.ok) throw new Error(data.error || 'Request failed');
+  if (!res.ok) throw Object.assign(new Error(data.error || 'Request failed'), { status: res.status });
   return data;
 }
 function setToken(t) { token = t; t ? localStorage.setItem('teamup_token', t) : localStorage.removeItem('teamup_token'); }
@@ -64,22 +66,22 @@ function setToken(t) { token = t; t ? localStorage.setItem('teamup_token', t) : 
 const SPORTS = ['Basketball', 'Football', 'Volleyball', 'Tennis', 'Esports'];
 const LEVELS = ['Beginner', 'Intermediate', 'Advanced'];
 const TIMES = ['Mornings', 'Evenings', 'Weekends'];
-const STATUSES = ['Open', 'Full', 'In progress', 'Finished'];
+const STATUSES = ['Open', 'Full', 'In progress', 'Finished', 'Closed'];
+const BADGES = [
+  { kind: 'played', need: 3, name: 'Regular', icon: 'running-shoe', tier: 'bronze' },
+  { kind: 'played', need: 5, name: 'Veteran', icon: 'sport-medal', tier: 'silver' },
+  { kind: 'played', need: 7, name: 'Legend', icon: 'laurels', tier: 'gold' },
+  { kind: 'won', need: 1, name: 'First cup', icon: 'trophy-cup', tier: 'bronze' },
+  { kind: 'won', need: 3, name: 'Podium boss', icon: 'podium-winner', tier: 'silver' },
+  { kind: 'won', need: 5, name: 'Dynasty', icon: 'laurel-crown', tier: 'gold' },
+];
 
-const seed = {
-  players: [
-    { name: 'Aruzhan K.', sport: 'Basketball', level: 'Intermediate', availability: 'Weekends', role: 'Point guard', type: 'Player' },
-    { name: 'Daniyar S.', sport: 'Football', level: 'Advanced', availability: 'Evenings', role: 'Striker', type: 'Player' },
-    { name: 'Madina T.', sport: 'Volleyball', level: 'Beginner', availability: 'Weekends', role: 'Libero', type: 'Player' },
-    { name: 'Timur A.', sport: 'Basketball', level: 'Advanced', availability: 'Evenings', role: 'Center', type: 'Player' },
-    { name: 'Alina R.', sport: 'Tennis', level: 'Intermediate', availability: 'Mornings', role: 'Doubles', type: 'Player' },
-    { name: 'North Stars', sport: 'Basketball', level: 'Intermediate', availability: 'Weekends', role: 'Looking for 2 players', type: 'Team' },
-    { name: 'FC Steppe', sport: 'Football', level: 'Beginner', availability: 'Evenings', role: 'Looking for a goalkeeper', type: 'Team' },
-    { name: 'Net Ninjas', sport: 'Volleyball', level: 'Advanced', availability: 'Weekends', role: 'Looking for a setter', type: 'Team' },
-    { name: 'Pixel Squad', sport: 'Esports', level: 'Intermediate', availability: 'Evenings', role: 'Looking for 1 player', type: 'Team' },
-  ],
-};
-const db = structuredClone(seed);
+const demoTeams = [
+  { name: 'North Stars', sport: 'Basketball', level: 'Intermediate', availability: 'Weekends', role: 'Looking for 2 players', type: 'Team' },
+  { name: 'FC Steppe', sport: 'Football', level: 'Beginner', availability: 'Evenings', role: 'Looking for a goalkeeper', type: 'Team' },
+  { name: 'Net Ninjas', sport: 'Volleyball', level: 'Advanced', availability: 'Weekends', role: 'Looking for a setter', type: 'Team' },
+  { name: 'Pixel Squad', sport: 'Esports', level: 'Intermediate', availability: 'Evenings', role: 'Looking for 1 player', type: 'Team' },
+];
 let players = [];
 let notes = [];
 let inviter = null;
@@ -96,6 +98,7 @@ function status(t) {
   const b = t.bracket;
   if (b && champion(b)) return ['Finished', 'st-done'];
   if (b) return ['In progress', 'st-live'];
+  if (t.started) return ['Closed', 'st-done'];
   if (t.teams.length >= t.max) return ['Full', 'st-full'];
   return ['Open', 'st-open'];
 }
@@ -110,8 +113,15 @@ const head = (kicker, title, sub = '', side = '') => `
     </div>${side}
   </div>`;
 const wrap = html => `<div class="wrap page">${html}</div>`;
-const myEvents = () => user ? byDate(events.filter(t => t.owner_id === user.id || t.registrations.some(r => r.user_id === user.id))) : [];
 const byDate = list => [...list].sort((a, b) => a.date.localeCompare(b.date));
+const isOver = t => ['Finished', 'Closed'].includes(status(t)[0]);
+const activeFirst = list => [...byDate(list.filter(t => !isOver(t))), ...byDate(list.filter(isOver)).reverse()];
+const myTeam = t => user && t.registrations.find(r => r.members.some(p => p.id === user.id));
+const canInvite = t => user && !t.started && (t.owner_id === user.id || t.registrations.some(r => r.user_id === user.id));
+const inviteEvents = () => byDate(events.filter(canInvite));
+const played = () => byDate(events.filter(t => status(t)[0] === 'Finished' && myTeam(t))).reverse();
+const isWinner = t => champion(t.bracket) === myTeam(t).team;
+const run = (promise, msg) => promise.then(() => { if (msg) toast(msg); return route(); }).catch(err => toast(err.message));
 
 const champion = rounds => rounds[rounds.length - 1][0].w;
 const roundName = (r, total) => total - r === 1 ? 'Final' : total - r === 2 ? 'Semi-finals' : total - r === 3 ? 'Quarter-finals' : `Round ${r + 1}`;
@@ -205,7 +215,7 @@ function tournamentRow(t) {
 
 const pages = {
   home() {
-    const upcoming = byDate(events).slice(0, 4);
+    const upcoming = byDate(events.filter(t => !isOver(t))).slice(0, 4);
     const featured = events.find(t => t.bracket && !champion(t.bracket)) || events.find(t => t.bracket);
     return `
     <div class="wrap">
@@ -269,7 +279,7 @@ const pages = {
 
   tournaments() {
     return wrap(`
-      ${head('Tournaments', 'All tournaments', 'Sorted by date. Pick one to see the teams and the bracket.', '<a href="#/create" class="btn">New tournament</a>')}
+      ${head('Tournaments', 'All tournaments', 'Upcoming first, then past ones. Pick one to see the teams and the bracket.', '<a href="#/create" class="btn">New tournament</a>')}
       <div class="filters">
         <input id="f-q" class="inp" placeholder="Search name or venue" aria-label="Search">
         <select id="f-sport" class="inp" aria-label="Sport">${options(SPORTS, '', 'All sports')}</select>
@@ -282,7 +292,8 @@ const pages = {
     const t = findT(id);
     if (!t) return pages.notfound();
     const [label] = status(t);
-    const mine = user && t.registrations.find(r => r.user_id === user.id);
+    const mine = myTeam(t);
+    const captain = mine && mine.user_id === user.id;
     const open = label === 'Open';
     const owner = user && t.owner_id === user.id;
     const left = t.max - t.teams.length;
@@ -294,7 +305,7 @@ const pages = {
           <div class="t-tags"><span class="kicker">${t.sport}</span>${statusTag(t)}</div>
           <h1 class="display h1">${esc(t.name)}</h1>
           <div class="meta">
-            <span><b>${fmtDate(t.date)}</b></span>
+            <span><b>${fmtDate(t.date)}, ${t.time}</b></span>
             <span>${esc(t.location)}</span>
           </div>
           <p class="about">${esc(t.description || 'The organizer has not added a description.')}</p>
@@ -303,7 +314,10 @@ const pages = {
           <p class="cap">${t.teams.length} of ${t.max} teams${open ? ` · ${left} spot${left === 1 ? '' : 's'} left` : ''}</p>
           <div class="cap-bar"><i style="width:${Math.min(100, t.teams.length / t.max * 100)}%"></i></div>
           <div style="margin-top:18px">
-          ${mine ? `<h3 class="display h3">You're in</h3><p class="muted">Registered as <b style="color:var(--ink)">${esc(mine.team)}</b>.</p>`
+          ${mine ? `<h3 class="display h3">You're in</h3><p class="muted">${captain ? 'You are the captain of' : 'You play for'} <b style="color:var(--ink)">${esc(mine.team)}</b>.</p>
+            ${t.locked ? '<p class="hint" style="margin-top:8px">Teams are locked: less than 5 hours to the start.</p>'
+            : captain && !t.bracket ? `<button data-remove-team="${mine.id}" class="btn danger block" style="margin-top:14px">Withdraw team</button>`
+            : !captain ? `<button data-leave="${mine.id}" class="btn danger block" style="margin-top:14px">Leave team</button>` : ''}`
           : open && !user ? `<h3 class="display h3">Register a team</h3><p class="muted">Log in to sign up your team.</p>
             <div class="row-btns" style="margin-top:14px"><a href="#/login" class="btn line">Log in</a><a href="#/signup" class="btn">Sign up</a></div>`
           : open ? `
@@ -312,8 +326,8 @@ const pages = {
               <input name="team" class="inp" placeholder="Team name" required maxlength="30" aria-label="Team name">
               <button class="btn block">Register team</button>
             </form>`
-          : `<h3 class="display h3">Registration closed</h3><p class="muted">${t.bracket ? 'The bracket has been drawn.' : 'All spots are taken.'}</p>`}
-          ${mine || owner ? `<button id="share-invite" class="btn line block" style="margin-top:14px">Share invite link</button>` : ''}
+          : `<h3 class="display h3">Registration closed</h3><p class="muted">${t.bracket ? 'The bracket has been drawn.' : t.started ? 'The tournament has already started.' : 'All spots are taken.'}</p>`}
+          ${canInvite(t) ? `<button id="share-invite" class="btn line block" style="margin-top:14px">Share invite link</button>` : ''}
           </div>
         </aside>
       </section>
@@ -322,7 +336,7 @@ const pages = {
         <div>
           <div class="sec-title"><h2 class="display h3">Teams</h2><span class="mono muted">${t.teams.length}</span></div>
           <ol class="seeds">
-            ${t.teams.map((tm, i) => `<li><span>${i + 1}</span>${esc(tm)}</li>`).join('') || '<li class="muted">No teams yet.</li>'}
+            ${t.registrations.map((team, i) => teamRow(t, team, i)).join('') || '<li class="muted">No teams yet.</li>'}
           </ol>
         </div>
         <div>
@@ -331,7 +345,8 @@ const pages = {
             ${owner ? `<div class="row-btns">
               ${t.bracket ? `<button id="reset-br" class="btn line sm">Reset bracket</button>`
                 : `<button id="gen-br" class="btn sm" ${t.teams.length < 2 ? 'disabled' : ''}>Generate bracket</button>`}
-              <button id="del-t" class="btn danger sm">Delete tournament</button>
+              ${t.started || label === 'Finished' ? '' : `<a href="#/edit/${t.id}" class="btn line sm">Edit</a>`}
+              ${label === 'Finished' ? '' : '<button id="del-t" class="btn danger sm">Delete tournament</button>'}
             </div>` : ''}
           </div>
           <p class="note">${owner ? (t.bracket ? 'You are the organizer. Enter both scores and save; the winner moves on.' : 'Generating the bracket closes registration.') : 'Only the organizer enters results.'}</p>
@@ -342,21 +357,13 @@ const pages = {
 
   create() {
     if (!user) return authGate('create a tournament');
-    return wrap(`
-      <div style="max-width:640px">
-        ${head('New tournament', 'Create a tournament', 'It goes into the public list as soon as you publish it.')}
-        <form id="create-form" class="form" style="margin-top:28px">
-          <label class="field"><span>Name</span><input name="name" class="inp" required maxlength="50" placeholder="Spring Futsal Cup"></label>
-          <div class="two">
-            <label class="field"><span>Sport</span><select name="sport" class="inp">${options(SPORTS)}</select></label>
-            <label class="field"><span>Team limit</span><select name="max" class="inp">${options(['4', '8', '16', '32', '64'], '8')}</select></label>
-            <label class="field"><span>Date</span><input name="date" type="date" class="inp" required></label>
-            <label class="field"><span>Venue</span><input name="location" class="inp" required maxlength="80" placeholder="Name or address"></label>
-          </div>
-          <label class="field"><span>Description <em class="hint" style="font-style:normal">optional</em></span><textarea name="description" rows="4" class="inp" maxlength="1000" placeholder="Format, rules, entry fee, prizes"></textarea></label>
-          <div><button class="btn">Publish tournament</button></div>
-        </form>
-      </div>`);
+    return eventForm();
+  },
+
+  edit(id) {
+    const t = findT(id);
+    if (!t || !user || t.owner_id !== user.id) return pages.notfound();
+    return eventForm(t);
   },
 
   search() {
@@ -369,7 +376,7 @@ const pages = {
         <select id="s-level" class="inp" aria-label="Level">${options(LEVELS, '', 'Any level')}</select>
         <select id="s-av" class="inp" aria-label="Availability">${options(TIMES, '', 'Any time')}</select>
       </div>
-      <div class="count-bar"><p id="s-count" class="mono"></p>${myEvents().length ? `<label class="mono">Invite to <select id="s-event" class="inp" style="width:auto;display:inline-block">${myEvents().map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select></label>` : ''}</div>
+      <div class="count-bar"><p id="s-count" class="mono"></p>${inviteEvents().length ? `<label class="mono">Invite to <select id="s-event" class="inp" style="width:auto;display:inline-block">${inviteEvents().map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select></label>` : ''}</div>
       <div id="s-list" class="people"></div>`);
   },
 
@@ -386,8 +393,11 @@ const pages = {
           ${[['Does it cost anything?', 'No. It is free for amateur communities.'],
              ['How is the bracket built?', 'Single elimination, seeded in the order teams registered. If the number of teams is not a power of two, the top seeds get byes.'],
              ['Can a result be corrected?', 'The organizer can reset the bracket and enter the results again.'],
+             ['Until when can a team change?', 'Captains can add or remove players and withdraw the team until 5 hours before the start. After the bracket is drawn a team can no longer withdraw.'],
+             ['How do I get a certificate?', 'Play in a tournament to the end. Certificates and badges appear on the Awards page.'],
              ['Who can enter scores?', 'Only the organizer who created the tournament.']]
             .map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}
+          <p class="hint" style="margin-top:16px">Badge icons by Lorc and Delapouite, <a href="https://game-icons.net" class="link">game-icons.net</a>, <a href="https://creativecommons.org/licenses/by/3.0/" class="link">CC BY 3.0</a>, recolored.</p>
         </div>
       </div>`);
   },
@@ -398,7 +408,7 @@ const pages = {
   profile() {
     if (!user) return authGate('see your profile');
     const u = user;
-    const mine = byDate(events.filter(t => t.owner_id === u.id || t.registrations.some(r => r.user_id === u.id)));
+    const mine = activeFirst(events.filter(t => t.owner_id === u.id || myTeam(t)));
     return wrap(`
       <div class="profile">
         <div>
@@ -422,13 +432,50 @@ const pages = {
       </div>`);
   },
 
+  awards() {
+    if (!user) return authGate('see your awards');
+    const list = played();
+    const count = { played: list.length, won: list.filter(isWinner).length };
+    const badges = kind => `<div class="badges">${BADGES.filter(b => b.kind === kind).map(b => badgeCard(b, count[kind])).join('')}</div>`;
+    return wrap(`
+      ${head('Awards', 'My awards', 'Finish tournaments to collect badges. Every finished tournament gives you a certificate.')}
+      <div class="sec-title award-title"><h2 class="display h3">Participation</h2><span class="mono muted">${count.played} played</span></div>
+      ${badges('played')}
+      <div class="sec-title award-title"><h2 class="display h3">Victories</h2><span class="mono muted">${count.won} won</span></div>
+      ${badges('won')}
+      <div class="sec-title award-title"><h2 class="display h3">Certificates</h2><span class="mono muted">${list.length}</span></div>
+      ${list.map(t => `
+        <a class="cert-row" href="#/certificate/${t.id}">
+          <i class="icon ${isWinner(t) ? 'gold' : 'silver'}" style="--icon:url(/badges/${isWinner(t) ? 'trophy-cup' : 'sport-medal'}.svg)"></i>
+          <span><b>${esc(t.name)}</b><em>${isWinner(t) ? 'Winner' : 'Participant'} · ${esc(myTeam(t).team)} · ${fmtDate(t.date)}</em></span>
+          <span class="go" aria-hidden="true">→</span>
+        </a>`).join('') || '<p class="empty">No certificates yet. Join a tournament and play it to the end.</p>'}`);
+  },
+
+  certificate(id) {
+    const t = findT(id);
+    if (!t || !played().includes(t)) return pages.notfound();
+    const won = isWinner(t);
+    return wrap(`
+      <a href="#/awards" class="back">← My awards</a>
+      <article class="certificate">
+        <p class="cert-brand">TeamUp</p>
+        <i class="icon" style="--icon:url(/badges/${won ? 'laurel-crown' : 'laurels'}.svg)"></i>
+        <p class="kicker">Certificate of ${won ? 'victory' : 'participation'}</p>
+        <h1 class="display h1">${esc(user.name)}</h1>
+        <p>${won ? 'won' : 'took part in'} <b>${esc(t.name)}</b> with the team <b>${esc(myTeam(t).team)}</b></p>
+        <p class="cert-meta">${t.sport} · ${fmtDate(t.date)} · ${esc(t.location)}</p>
+      </article>
+      <div class="row-btns cert-actions"><button id="print-cert" class="btn">Print or save as PDF</button></div>`);
+  },
+
   notifications() {
     if (!user) return authGate('see notifications');
     return wrap(`
       ${head('Notifications', 'Notifications')}
       <div class="sheet">${notes.map(n => `
         <div class="trow" style="grid-template-columns:1fr auto">
-          <p class="name">${n.read ? '' : '● '}${n.event_id ? `<a href="#/tournament/${n.event_id}" class="link">${esc(n.text)}</a>` : esc(n.text)}</p>
+          <p class="name">${n.read ? '' : '● '}${n.event_id ? `<a href="${noteLink(n)}" class="link">${esc(n.text)}</a>` : esc(n.text)}</p>
           <span class="muted mono">${new Date(n.created_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
         </div>`).join('') || '<p class="empty">No notifications yet.</p>'}
       </div>`);
@@ -438,11 +485,12 @@ const pages = {
     const t = findT(String(arg).split('-')[0]);
     if (!inviter || !t) return pages.notfound();
     const own = user && user.id === inviter.id;
+    const team = t.registrations.find(r => r.user_id === inviter.id);
     return wrap(`<div class="gate">
       <p class="kicker">Invite</p>
-      <h1 class="display h2">${esc(inviter.name)} invites you to ${esc(t.name)}</h1>
+      <h1 class="display h2">${esc(inviter.name)} invites you to ${team ? `join ${esc(team.team)} at ` : ''}${esc(t.name)}</h1>
       <p class="muted">${t.sport} · ${fmtDate(t.date)} · ${esc(t.location)}</p>
-      <p class="muted" style="margin-top:8px">${own ? 'This is your own invite link. Share it with someone else.' : user ? 'Accept and they will get a notification.' : 'Log in or sign up first.'}</p>
+      <p class="muted" style="margin-top:8px">${own ? 'This is your own invite link. Share it with someone else.' : user ? team ? 'Accept to join the team roster.' : 'Accept and they will get a notification.' : 'Log in or sign up first.'}</p>
       <div class="row-btns">${own ? `<a href="#/tournament/${t.id}" class="btn line">Back to tournament</a>`
         : user ? '<button id="accept-invite" class="btn">Accept invite</button>'
         : '<a href="#/login" class="btn">Log in</a><a href="#/signup" class="btn line">Sign up</a>'}</div></div>`);
@@ -452,6 +500,69 @@ const pages = {
     return wrap(`<div class="gate"><p class="big-num">404</p><h1 class="display h2">Nothing here</h1><p class="muted" style="margin-top:8px">The page or tournament doesn't exist, or it was deleted.</p><div class="row-btns"><a href="#/tournaments" class="btn">All tournaments</a></div></div>`);
   },
 };
+
+const noteLink = n => n.kind === 'award' ? `#/certificate/${n.event_id}`
+  : n.kind === 'invite' ? `#/invite/${n.event_id}-${n.from_id}`
+  : `#/tournament/${n.event_id}`;
+
+function teamRow(t, team, i) {
+  const captain = user && team.user_id === user.id;
+  const canRemoveTeam = user && t.owner_id === user.id && !t.bracket && !t.locked;
+  return `
+  <li><details ${team === myTeam(t) ? 'open' : ''}>
+    <summary><span class="num">${i + 1}</span><span class="tm">${esc(team.team)}</span><span class="num">${team.members.length || ''}</span></summary>
+    <ul class="roster">
+      ${team.members.map(p => `
+        <li>${esc(p.name)}${p.id === team.user_id ? ' <em>captain</em>'
+          : captain && !t.locked ? ` <button data-remove-player="${team.id}-${p.id}" aria-label="Remove ${esc(p.name)}">Remove</button>` : ''}</li>`).join('') || '<li class="muted">Players are not listed.</li>'}
+      ${canRemoveTeam ? `<li><button data-remove-team="${team.id}">Remove team</button></li>` : ''}
+    </ul>
+  </details></li>`;
+}
+
+function badgeCard(b, count) {
+  const earned = count >= b.need;
+  const goal = b.kind === 'won' ? `Win ${b.need} tournament${b.need === 1 ? '' : 's'}` : `Play ${b.need} tournaments`;
+  return `
+  <div class="badge ${earned ? b.tier : 'locked'}">
+    <i class="icon" style="--icon:url(/badges/${b.icon}.svg)"></i>
+    <b class="display h3">${b.name}</b>
+    <p>${goal}</p>
+    <p class="mono">${earned ? 'Earned' : `${count} / ${b.need}`}</p>
+  </div>`;
+}
+
+function eventForm(t) {
+  const limits = [...new Set([4, 8, 16, 32, 64, ...(t ? [t.max] : [])])].sort((a, b) => a - b);
+  return wrap(`
+    <div style="max-width:640px">
+      ${t ? head('Edit', 'Edit tournament', 'Players get a notification if the date, time or venue changes.')
+        : head('New tournament', 'Create a tournament', 'It goes into the public list as soon as you publish it.')}
+      <form id="event-form" class="form" style="margin-top:28px">
+        <label class="field"><span>Name</span><input name="name" class="inp" required maxlength="50" placeholder="Spring Futsal Cup" value="${esc(t?.name || '')}"></label>
+        <div class="two">
+          <label class="field"><span>Sport</span><select name="sport" class="inp">${options(SPORTS, t?.sport)}</select></label>
+          <label class="field"><span>Team limit</span><select name="max" class="inp">${options(limits, t?.max || 8)}</select></label>
+          <label class="field"><span>Date</span><input name="date" type="date" class="inp" required value="${t?.date || ''}"></label>
+          <label class="field"><span>Start time (Almaty)</span><input name="time" type="time" class="inp" required value="${t?.time || '10:00'}"></label>
+        </div>
+        <label class="field"><span>Venue</span><input name="location" class="inp" required maxlength="80" placeholder="Name or address" value="${esc(t?.location || '')}"></label>
+        <label class="field"><span>Description <em class="hint" style="font-style:normal">optional</em></span><textarea name="description" rows="4" class="inp" maxlength="1000" placeholder="Format, rules, entry fee, prizes">${esc(t?.description || '')}</textarea></label>
+        <div class="row-btns"><button class="btn">${t ? 'Save changes' : 'Publish tournament'}</button>${t ? `<a href="#/tournament/${t.id}" class="btn line">Cancel</a>` : ''}</div>
+      </form>
+    </div>`);
+}
+function eventFormAfter(id) {
+  const f = $('#event-form'); if (!f) return;
+  f.date.min = new Date().toLocaleDateString('sv-SE');
+  f.addEventListener('submit', e => {
+    e.preventDefault();
+    const d = Object.fromEntries(new FormData(f));
+    api(id ? `/events/${id}` : '/events', id ? 'PUT' : 'POST', d)
+      .then(t => { toast(id ? 'Changes saved' : 'Tournament published'); location.hash = `#/tournament/${t.id}`; })
+      .catch(err => toast(err.message));
+  });
+}
 
 function authForm(mode) {
   const signup = mode === 'signup';
@@ -481,7 +592,7 @@ const after = {
     if (SPORTS.includes(sport)) $('#f-sport').value = sport;
     const draw = () => {
       const q = $('#f-q').value.toLowerCase(), sp = $('#f-sport').value, st = $('#f-status').value;
-      const list = byDate(events.filter(t =>
+      const list = activeFirst(events.filter(t =>
         (!q || (t.name + ' ' + t.location).toLowerCase().includes(q)) && (!sp || t.sport === sp) && (!st || status(t)[0] === st)));
       $('#t-list').innerHTML = tournamentTable(list, 'No tournaments match these filters.');
     };
@@ -491,8 +602,9 @@ const after = {
 
   tournament(id) {
     const t = findT(id); if (!t) return;
+    const mine = t.registrations.find(r => user && r.user_id === user.id);
     $('#share-invite')?.addEventListener('click', async () => {
-      const url = `${location.origin}/#/invite/${t.id}-${user.id}`;
+      const url = `${location.origin}/#/invite/${t.id}-${user.id}${mine ? '-' + mine.code : ''}`;
       const text = `${user.name} invites you to ${t.name}: ${url}`;
       if (navigator.share) return navigator.share({ text }).catch(() => {});
       await navigator.clipboard.writeText(text).then(() => toast('Invite link copied'), () => prompt('Copy this link', url));
@@ -500,9 +612,18 @@ const after = {
     $('#join-form')?.addEventListener('submit', e => {
       e.preventDefault();
       const name = e.target.team.value.trim();
-      api(`/events/${t.id}/join`, 'POST', { team: name })
-        .then(() => { toast(`${name} is registered`); route(); })
-        .catch(err => toast(err.message));
+      run(api(`/events/${t.id}/join`, 'POST', { team: name }), `${name} is registered`);
+    });
+    document.querySelectorAll('[data-remove-team]').forEach(b => b.onclick = () => {
+      const { team } = t.registrations.find(r => r.id == b.dataset.removeTeam);
+      if (confirm(`Remove ${team} from this tournament?`)) run(api(`/events/${t.id}/teams/${b.dataset.removeTeam}`, 'DELETE'), `${team} is out`);
+    });
+    document.querySelectorAll('[data-remove-player]').forEach(b => b.onclick = () => {
+      const [team, player] = b.dataset.removePlayer.split('-');
+      if (confirm('Remove this player from the team?')) run(api(`/events/${t.id}/teams/${team}/members/${player}`, 'DELETE'), 'Player removed');
+    });
+    $('[data-leave]')?.addEventListener('click', e => {
+      if (confirm('Leave this team?')) run(api(`/events/${t.id}/teams/${e.target.dataset.leave}/members/${user.id}`, 'DELETE'), 'You left the team');
     });
     $('#gen-br')?.addEventListener('click', () =>
       api(`/events/${t.id}/bracket`, 'POST').then(() => { toast('Bracket generated'); route(); }).catch(err => toast(err.message)));
@@ -520,28 +641,28 @@ const after = {
       if (!/^\d+$/.test(sa) || !/^\d+$/.test(sb)) return toast('Enter both scores');
       if (+sa === +sb) return toast('No draws in knockout');
       api(`/events/${t.id}/result`, 'POST', { r, i, sa, sb })
-        .then(ev => { route(); const c = champion(ev.bracket); if (c) toast(`${c} win the tournament`); })
+        .then(async ev => {
+          const typed = [...document.querySelectorAll('.score')].map(x => [`[data-r="${x.dataset.r}"][data-i="${x.dataset.i}"][data-k="${x.dataset.k}"]`, x.value]);
+          await route();
+          typed.forEach(([selector, value]) => { if ($(selector)) $(selector).value = value; });
+          const c = champion(ev.bracket); if (c) toast(`${c} win the tournament`);
+        })
         .catch(err => toast(err.message));
     }));
   },
 
-  create() {
-    const f = $('#create-form'); if (!f) return;
-    f.date.min = new Date().toISOString().slice(0, 10);
-    f.addEventListener('submit', e => {
-      e.preventDefault();
-      const d = Object.fromEntries(new FormData(f));
-      api('/events', 'POST', d)
-        .then(t => { toast('Tournament published'); location.hash = `#/tournament/${t.id}`; })
-        .catch(err => toast(err.message));
-    });
+  create() { eventFormAfter(); },
+  edit(id) { eventFormAfter(id); },
+
+  certificate() {
+    $('#print-cert')?.addEventListener('click', () => window.print());
   },
 
   search() {
     const draw = () => {
       const q = $('#s-q').value.toLowerCase(), ty = $('#s-type').value, sp = $('#s-sport').value, lv = $('#s-level').value, av = $('#s-av').value;
       const real = players.map(p => (user && p.id === user.id ? { ...p, name: p.name + ' (you)' } : p));
-      const all = [...real, ...db.players];
+      const all = [...real, ...demoTeams];
       const list = all.filter(p => (!q || p.name.toLowerCase().includes(q)) && (!ty || p.type === ty) && (!sp || p.sport === sp) && (!lv || p.level === lv) && (!av || p.availability === av));
       $('#s-count').textContent = `${list.length} result${list.length === 1 ? '' : 's'}`;
       $('#s-list').innerHTML = list.map(p => `
@@ -561,7 +682,7 @@ const after = {
         </article>`).join('') || '<p class="empty">Nobody matches these filters.</p>';
       document.querySelectorAll('[data-invite]').forEach(b => b.onclick = () => {
         if (!user) return location.hash = '#/login';
-        if (!$('#s-event')) return toast('Create a tournament or register in one first');
+        if (!$('#s-event')) return toast('Create a tournament or register a team first');
         api('/invites', 'POST', { to: +b.dataset.invite, event: +$('#s-event').value })
           .then(() => { b.textContent = 'Invited'; b.disabled = true; toast(`Invite sent to ${b.dataset.name}`); })
           .catch(err => toast(err.message));
@@ -574,10 +695,9 @@ const after = {
   login() { authAfter(); }, signup() { authAfter(); },
 
   invite() {
-    $('#accept-invite')?.addEventListener('click', e =>
-      api('/invites', 'POST', { from: inviter.id, event: inviter.event, link: true })
-        .catch(err => err.message === 'Already accepted' ? null : Promise.reject(err))
-        .then(() => { toast(`${inviter.name} got your answer`); location.hash = `#/tournament/${inviter.event}`; })
+    $('#accept-invite')?.addEventListener('click', () =>
+      api('/invites/accept', 'POST', { from: inviter.id, event: inviter.event, code: inviter.code })
+        .then(({ team }) => { toast(team ? `You joined ${team}` : `${inviter.name} got your answer`); location.hash = `#/tournament/${inviter.event}`; })
         .catch(err => toast(err.message)));
   },
 
@@ -602,7 +722,7 @@ function authAfter() {
     const d = Object.fromEntries(new FormData(e.target));
     const path = e.target.dataset.mode === 'signup' ? '/register' : '/login';
     api(path, 'POST', d)
-      .then(async res => { setToken(res.token); user = await api('/me'); toast(`Logged in as ${user.name}`); location.hash = sessionStorage.getItem('next') || '#/tournaments'; sessionStorage.removeItem('next'); })
+      .then(async res => { setToken(res.token); await loadUser(); toast(`Logged in as ${user.name}`); location.hash = sessionStorage.getItem('next') || '#/tournaments'; sessionStorage.removeItem('next'); })
       .catch(err => toast(err.message));
   });
 }
@@ -612,19 +732,28 @@ function renderAuth() {
     ? `<a href="#/notifications" class="me" title="Notifications" aria-label="Notifications">🔔${user.unread ? ` <b>${user.unread}</b>` : ''}</a><a href="#/profile" class="me"><span class="ava" style="width:30px;height:30px;font-size:1rem">${esc(user.name[0].toUpperCase())}</span>${esc(user.name)}</a>`
     : `<a href="#/login" class="btn line sm">Log in</a><a href="#/signup" class="btn sm">Sign up</a>`;
 }
+async function loadUser() {
+  if (!token) return user = null;
+  try { user = await api('/me'); } catch (err) {
+    if (err.status === 401) { setToken(null); user = null; }
+  }
+}
 // не трогай, оно само работает, мы сами в шоке
 async function route() {
   const [name = '', arg] = location.hash.replace(/^#\/?/, '').split('/');
   try { events = await api('/events'); } catch { events = []; toast('Server is not running: node server.js'); }
   const page = name === '' ? 'home' : name;
+  await loadUser();
   if (page === 'search') players = await api('/players').catch(() => []);
   if (page === 'invite') {
-    const [ev, from] = String(arg).split('-');
-    inviter = await api(`/users/${from}`).then(u => ({ ...u, event: +ev })).catch(() => null);
+    const [ev, from, code] = String(arg).split('-');
+    inviter = await api(`/users/${from}`).then(u => ({ ...u, event: +ev, code })).catch(() => null);
   }
-  if (page === 'invite' && !token) sessionStorage.setItem('next', location.hash);
-  if (page === 'notifications' && user) notes = await api('/notifications').catch(() => []);
-  if (token) user = await api('/me').catch(() => null);
+  if (page === 'invite' && !user) sessionStorage.setItem('next', location.hash);
+  if (page === 'notifications' && user) {
+    notes = await api('/notifications').catch(() => []);
+    user.unread = 0;
+  }
   const known = Object.hasOwn(pages, page);
   $('#app').innerHTML = (known ? pages[page] : pages.notfound)(arg);
   if (known) after[page]?.(arg);
@@ -632,7 +761,7 @@ async function route() {
   document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('active', a.dataset.nav === page));
 }
 window.addEventListener('hashchange', () => { route(); window.scrollTo(0, 0); });
-(token ? api('/me').then(u => user = u).catch(() => setToken(null)) : Promise.resolve()).then(route);
+route();
 </script>
 </body>
 </html>

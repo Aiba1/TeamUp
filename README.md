@@ -9,13 +9,16 @@ Needs **Node 22 or newer** (the server uses the built-in `node:sqlite`, nothing 
 node server.js
 ```
 
-Open http://localhost:3000. The database file `teamup.db` is created on first start with 4 demo tournaments.
+Open http://localhost:3000. The database file `teamup.db` is created on first start with 8 demo tournaments (4 upcoming, 4 finished). Their dates are counted from the day the database is created.
 To start again from zero, stop the server and delete `teamup.db`.
 
-Demo organizer account (owns the demo tournaments, can generate brackets and enter scores):
+Demo accounts, the password for all of them is `teamup123`:
 
-- email: `organizer@teamup.sport`
-- password: `teamup123`
+| Email | What to show |
+|---|---|
+| `organizer@teamup.sport` | owns the demo tournaments: brackets, scores, editing, removing teams |
+| `player@teamup.sport` | captain of Spikers and North Stars, 4 finished tournaments, badges and certificates |
+| `alina@teamup.sport` | a free player, can be invited to a team |
 
 ## Deploy (Render, free)
 
@@ -31,6 +34,7 @@ The settings are also in `render.yaml`. A free instance sleeps after 15 minutes 
 |---|---|---|
 | Backend | `server.js` | REST API + SQLite |
 | Frontend | `teamup.html`, `teamup.css` | the app served by the server. Plain HTML, JS and CSS, no build step |
+| Badges | `badges/` | icons by Lorc and Delapouite, [game-icons.net](https://game-icons.net), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), background removed and recolored |
 | Test cases | `TEST_CASES.md` | manual and API test cases for every feature |
 | Old prototype | `src/`, `index.html`, `vite.config.js` | early React prototype with a mock API. Not used any more, kept for history |
 
@@ -39,16 +43,22 @@ The settings are also in `render.yaml`. A free instance sleeps after 15 minutes 
 | Method | Path | Auth | |
 |---|---|---|---|
 | POST | /api/register | - | name, email, password (8+ chars) |
-| POST | /api/login | - | returns a token (valid 24 h) |
+| POST | /api/login | - | returns a token (valid 24 h), 10 wrong passwords per minute |
 | POST | /api/logout | token | |
 | GET | /api/me | token | current user with profile |
 | PUT | /api/profile | token | sport, level, availability, role, listed |
 | GET | /api/players | - | users who chose "show me in player search" |
-| GET | /api/events | - | all tournaments with teams and bracket |
-| POST | /api/events | token | create (max teams 2-64, date not in the past) |
+| GET | /api/events | - | all tournaments with teams, players and bracket |
+| POST | /api/events | token | create (max teams 2-64, start not in the past, time is Almaty time) |
 | GET | /api/events/:id | - | one tournament |
-| DELETE | /api/events/:id | organizer | delete tournament |
-| POST | /api/events/:id/join | token | register a team |
+| PUT | /api/events/:id | organizer | edit until the start |
+| DELETE | /api/events/:id | organizer | delete tournament (not a finished one) |
+| POST | /api/events/:id/join | token | register a team, you become the captain |
+| DELETE | /api/events/:id/teams/:teamId | captain, organizer | withdraw a team, until 5 hours before the start and before the bracket |
+| DELETE | /api/events/:id/teams/:teamId/members/:userId | captain, the player | remove a player or leave, until 5 hours before the start |
+| POST | /api/invites | captain, organizer | `{ to, event }` invite a player |
+| POST | /api/invites/accept | token | `{ event, from, code }` accept an invite, `code` comes from the invite link |
+| GET | /api/notifications | token | last 50, marks them as read |
 | POST | /api/events/:id/bracket | organizer | generate bracket (closes registration) |
 | DELETE | /api/events/:id/bracket | organizer | reset bracket |
 | POST | /api/events/:id/result | organizer | `{ r, i, sa, sb }` save a match score |

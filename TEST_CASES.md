@@ -6,18 +6,19 @@
 
 1. Остановить сервер, удалить `teamup.db`, запустить `node server.js`.
 2. Открыть http://localhost:3000.
-3. После старта в базе 4 демо-турнира и аккаунт организатора `organizer@teamup.sport` / `teamup123`:
+3. После старта в базе 8 демо-турниров. Даты считаются от дня создания базы. Пароль всех демо-аккаунтов `teamup123`: `organizer@teamup.sport`, `player@teamup.sport`, `alina@teamup.sport`.
 
 | Турнир | Вид спорта | Дата | Команды | Состояние |
 |---|---|---|---|---|
-| Campus Basketball Cup | Basketball | 18.12.2026 | 7 / 8 | сетка сгенерирована (In progress) |
-| Almaty Amateur League | Football | 12.12.2026 | 8 / 8 | Full |
-| Weekend Volleyball Open | Volleyball | 20.12.2026 | 6 / 16 | Open |
-| Doubles Tennis Day | Tennis | 10.01.2027 | 2 / 4 | Open |
+| Campus Basketball Cup | Basketball | сегодня | 7 / 8 | остался финал North Stars – Falcons (In progress) |
+| Almaty Amateur League | Football | +5 дней | 8 / 8 | Full |
+| Weekend Volleyball Open | Volleyball | +9 дней | 6 / 16 | Open |
+| Doubles Tennis Day | Tennis | +16 дней | 2 / 4 | Open |
+| Streetball Night, Autumn Volleyball Cup, City Futsal Cup, Campus Esports Night | разные | прошедшие | 4 / 4 | Finished |
 
 Для API-запросов с авторизацией: заголовок `Authorization: Bearer <token>`, токен приходит в ответе `/api/register` или `/api/login`.
 
-Последний прогон: **02.12.2026**, все кейсы ниже пройдены (UI в Chrome, API на чистой базе).
+Последний полный ручной прогон: **02.12.2026**, до появления команд и наград. После этого изменения проверены скриптом (API и Chrome) **25.12.2026**.
 
 ---
 
@@ -50,22 +51,25 @@
 | AUTH-10 | UI | Неверный пароль в форме | Log in с паролем `nope` | Тост `Invalid email or password`, остаёмся на форме |
 | AUTH-11 | UI | Успешный вход | organizer@teamup.sport / teamup123 | В шапке `Demo Organizer` |
 | AUTH-12 | UI | Сессия после перезагрузки | после входа нажать F5 | Пользователь остаётся залогиненным |
+| AUTH-13 | API | Подбор пароля | 11 неверных входов за минуту | С 11-го 429, `Too many attempts, try again in a minute` |
+| AUTH-14 | API | Регистр email | войти как `ORGANIZER@teamup.sport` | 200 |
 
 ## 3. Список турниров и фильтры
 
 | ID | Тип | Сценарий | Шаги / данные | Ожидаемый результат |
 |---|---|---|---|---|
-| CAT-01 | API/UI | Все турниры | `GET /api/events` / страница Tournaments | 4 турнира |
-| CAT-02 | UI | Сортировка по дате | открыть Tournaments | Порядок: 12 Dec, 18 Dec, 20 Dec, 10 Jan |
+| CAT-01 | API/UI | Все турниры | `GET /api/events` / страница Tournaments | 8 турниров |
+| CAT-02 | UI | Сортировка | открыть Tournaments | Сначала 4 предстоящих по дате, затем прошедшие, новые выше |
 | CAT-03 | UI | Поиск по названию/месту | ввести `almaty` | 2 строки (Almaty Amateur League, Campus Basketball Cup — Almaty Sports Arena) |
 | CAT-04 | UI | Поиск без учёта регистра | ввести `ARENA` | 1 строка |
 | CAT-05 | UI | Фильтр по спорту | Sport = Tennis | 1 строка |
+| CAT-13 | UI | Начался без сетки | турнир, время начала которого прошло, без сетки | Статус Closed, регистрации нет |
 | CAT-06 | UI | Статус Full | Status = Full | только Almaty Amateur League |
 | CAT-07 | UI | Статус In progress | Status = In progress | только Campus Basketball Cup |
 | CAT-08 | UI | Статус Open | Status = Open | 2 строки |
 | CAT-09 | UI | Ничего не найдено | Status = Open + Sport = Esports | Текст `No tournaments match these filters.` |
 | CAT-10 | UI | Переход в турнир | кликнуть по строке | Открывается страница турнира |
-| CAT-11 | UI | Статус Finished | сыграть сетку до чемпиона (RES-15) → Status = Finished | 1 строка |
+| CAT-11 | UI | Статус Finished | Status = Finished | 4 строки, после RES-15 — 5 |
 | CAT-12 | UI | Плитки видов спорта | на главной кликнуть плитку Football | Список турниров с выбранным фильтром Football |
 
 ## 4. Страница турнира
@@ -84,13 +88,13 @@
 |---|---|---|---|---|
 | CRT-01 | API | Успешное создание | `POST /api/events` с токеном, валидные поля | 201, турнир без команд |
 | CRT-02 | API | Без авторизации | тот же запрос без токена | 401 |
-| CRT-03 | API | Дата сегодня | `date` = сегодня | 201 |
+| CRT-03 | API | Дата сегодня | `date` = сегодня, `time` позже текущего | 201 |
 | CRT-04 | API | Отрицательный лимит | `max: -5` | 400, `Max teams must be a whole number from 2 to 64` |
 | CRT-05 | API | Лимит 1 | `max: 1` | 400, то же сообщение |
 | CRT-06 | API | Лимит 65 | `max: 65` | 400, то же сообщение |
 | CRT-07 | API | Дробный лимит | `max: 3.5` | 400, то же сообщение |
-| CRT-08 | API | Прошедшая дата | вчера | 400, `Date cannot be in the past` |
-| CRT-09 | API | Неверная дата | `2027-13-45` | 400, `Date is not valid` |
+| CRT-08 | API | Прошедшая дата | вчера | 400, `The start cannot be in the past` |
+| CRT-09 | API | Неверная дата | `2027-13-45`, `2027-02-31` | 400, `Date is not valid` |
 | CRT-10 | API | Неизвестный спорт | `Chess` | 400, `Unknown sport` |
 | CRT-11 | API | Длинное название | 51 символ | 400, `Name is too long (max 50 characters)` |
 | CRT-12 | API | Пустое место | `location` из пробелов | 400, `Fill in all fields` |
@@ -126,8 +130,8 @@
 | BR-06 | API | Свободные проходы (bye) | 6 команд в сетке на 8 | Bye у 1-го и 2-го посева, они сразу во втором раунде; два bye не встречаются |
 | BR-07 | API | Сброс | `DELETE /api/events/:id/bracket` | 200, `bracket: null`, команды остаются |
 | BR-08 | API | Сброс не организатором | токен участника | 403 |
-| BR-09 | UI | Сброс открывает регистрацию | Campus Cup (7/8) → Reset bracket → подтвердить | Кнопка Generate bracket и форма регистрации снова видны |
-| BR-10 | UI | Генерация через кнопку | Generate bracket | Тост `Bracket generated`, 3 матча с полями для счёта |
+| BR-09 | UI | Сброс сетки | Almaty Amateur League → Generate bracket → Reset bracket → подтвердить | Кнопка Generate bracket снова видна |
+| BR-10 | UI | Генерация через кнопку | Almaty Amateur League → Generate bracket | Тост `Bracket generated`, 4 матча с полями для счёта |
 | BR-11 | UI | Кнопка неактивна без команд | новый турнир без команд | Generate bracket неактивна |
 
 ## 8. Ввод результатов (только организатор)
@@ -144,11 +148,11 @@
 | RES-08 | API | Перезапись сыгранного матча | повторно отправить счёт в RES-01 | 400, `This match cannot be played now` |
 | RES-09 | API | Финал | сыграть оба полуфинала и финал | Победитель финала = чемпион |
 | RES-10 | API | Счёт без сетки | после сброса сетки | 400, `Generate the bracket first` |
-| RES-11 | UI | Организатор видит управление | войти организатором → Campus Cup | 3 матча с полями, кнопки Reset bracket и Delete tournament |
+| RES-11 | UI | Организатор видит управление | войти организатором → Campus Cup | 1 матч (финал) с полями, кнопки Reset bracket и Delete tournament |
 | RES-12 | UI | Ничья в форме | ввести 50:50 → Save result | Тост `No draws in knockout` |
 | RES-13 | UI | Пустой счёт в форме | одно поле пустое | Тост `Enter both scores` |
-| RES-14 | UI | Победитель проходит дальше | Titans 61 : 58 Raptors | Titans появляются в полуфинале против North Stars |
-| RES-15 | UI | Чемпион | доиграть все матчи | Статус Finished, в блоке Champion имя победителя, тост `… win the tournament` |
+| RES-14 | UI | Победитель проходит дальше | Almaty Amateur League, сохранить счёт первого матча | Победитель появляется в полуфинале, введённые счета других матчей не стираются |
+| RES-15 | UI | Чемпион | Campus Cup: North Stars 70 : 66 Falcons | Статус Finished, в блоке Champion имя победителя, тост `… win the tournament` |
 
 ## 9. Удаление турнира
 
@@ -158,6 +162,7 @@
 | DEL-02 | API | Не организатор | токен участника | 403, `Only the organizer can delete this tournament` |
 | DEL-03 | API | Без авторизации | без токена | 401 |
 | DEL-04 | UI | Удаление через кнопку | свой турнир → Delete tournament → подтвердить | Переход в список, турнира в нём нет |
+| DEL-05 | API | Завершённый турнир | `DELETE` турнира с чемпионом | 400, `A finished tournament cannot be deleted…` |
 
 ## 10. Профиль
 
@@ -182,7 +187,7 @@
 | SRCH-04 | API | Список игроков | `GET /api/players` | Только `listed = true`, без email |
 | SRCH-05 | UI | Несколько фильтров | Football + Beginner + Evenings | `2 results` (свой профиль + FC Steppe) |
 | SRCH-06 | UI | Пусто | поиск `zzz` | `Nobody matches these filters.` |
-| SRCH-07 | UI | Отправка запроса | залогиненным нажать Invite / Ask to join | Кнопка `Request sent` и неактивна |
+| SRCH-07 | UI | Приглашение игрока | капитаном выбрать турнир и нажать Invite to tournament | Кнопка `Invited` и неактивна, игроку приходит уведомление |
 | SRCH-08 | UI | Запрос от гостя | без входа нажать кнопку на карточке | Переход на Log in |
 
 ## 12. Навигация и общее
@@ -203,3 +208,28 @@
 | SEC-01 | UI | XSS через имя команды | зарегистрировать команду `<img src=x onerror=__x=1>` | Имя показано как текст, скрипт не выполняется |
 | SEC-02 | API | Пароли не хранятся открыто | посмотреть `users.password` в `teamup.db` | Хеш `salt:scrypt`, не исходный пароль |
 | SEC-03 | API | Чужие действия | BR-03, BR-08, RES-07, DEL-02 | Везде 403 |
+
+## 14. Управление турниром и командой
+
+| ID | Тип | Сценарий | Шаги / данные | Ожидаемый результат |
+|---|---|---|---|---|
+| TEAM-01 | UI | Состав команды | открыть турнир → нажать на команду | Список игроков, капитан подписан |
+| TEAM-02 | UI | Вступление по приглашению | player приглашает alina в Weekend Volleyball Open → alina: Notifications → Accept invite | alina в составе Spikers |
+| TEAM-03 | API | Вступление без приглашения | `POST /api/invites/accept` без `code` | 403, `This invite is no longer valid` |
+| TEAM-04 | UI | Капитан убирает игрока | Remove рядом с игроком | Игрока нет в составе, ему приходит уведомление, старая ссылка не работает |
+| TEAM-05 | UI | Игрок выходит | Leave team | Игрока нет в составе |
+| TEAM-06 | UI | Капитан снимает команду | Withdraw team | Команды нет в списке |
+| TEAM-07 | API | Меньше 5 часов до начала | снять команду или убрать игрока | 400, `Teams can only be changed until 5 hours before the start` |
+| TEAM-08 | API | Снять команду после жеребьёвки | сетка создана | 400, `The bracket is already generated` |
+| TEAM-09 | UI | Организатор убирает команду | раскрыть команду → Remove team | Команды нет, капитану приходит уведомление |
+| TEAM-10 | UI | Редактирование турнира | Edit → изменить время → Save changes | Время обновлено, игрокам приходит уведомление |
+| TEAM-11 | API | Лимит меньше числа команд | `PUT` с `max` меньше записанных | 400 |
+
+## 15. Награды
+
+| ID | Тип | Сценарий | Шаги / данные | Ожидаемый результат |
+|---|---|---|---|---|
+| AWD-01 | UI | Награды игрока | player → Awards | 4 сыграно, 1 победа, открыты Regular и First cup, 4 сертификата |
+| AWD-02 | UI | Новый бейдж | RES-15, затем player → Awards | Открыт Veteran, 5 сертификатов, пришло уведомление |
+| AWD-03 | UI | Сертификат | открыть сертификат → Print or save as PDF | Одна страница A4 без шапки и подвала |
+| AWD-04 | UI | Чужой сертификат | `#/certificate/:id` турнира, где не играл | `Nothing here` |
