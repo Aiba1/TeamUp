@@ -293,7 +293,8 @@ function seedDemo() {
       .run(name, `${login}@teamup.sport`, password, sport, level, availability, role).lastInsertRowid;
 
   const organizer = addUser('Demo Organizer', 'organizer', 'Basketball', 'Intermediate', 'Weekends', '');
-  const player = addUser('Demo Player', 'player', 'Basketball', 'Intermediate', 'Weekends', 'Shooting guard');
+  const player = addUser('Abzal M.', 'player', 'Basketball', 'Intermediate', 'Weekends', 'Shooting guard');
+  db.prepare("UPDATE users SET avatar = '/avatars/abzal.jpg' WHERE id = ?").run(player);
   const aruzhan = addUser('Aruzhan K.', 'aruzhan', 'Basketball', 'Intermediate', 'Weekends', 'Point guard');
   const daniyar = addUser('Daniyar S.', 'daniyar', 'Football', 'Advanced', 'Evenings', 'Striker');
   const madina = addUser('Madina T.', 'madina', 'Volleyball', 'Beginner', 'Weekends', 'Libero');
@@ -406,9 +407,9 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { 'Content-Type': 'text/css; charset=utf-8' });
       return res.end(fs.readFileSync('teamup.css'));
     }
-    const image = path.match(/^\/((?:badges|avatars|logos)\/[a-z0-9-]+\.svg)$/);
+    const image = path.match(/^\/((?:badges|avatars|logos)\/[a-z0-9-]+\.(svg|jpg))$/);
     if (req.method === 'GET' && image && fs.existsSync(image[1])) {
-      res.writeHead(200, { 'Content-Type': 'image/svg+xml' });
+      res.writeHead(200, { 'Content-Type': image[2] === 'jpg' ? 'image/jpeg' : 'image/svg+xml' });
       return res.end(fs.readFileSync(image[1]));
     }
 

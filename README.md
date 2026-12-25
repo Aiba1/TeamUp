@@ -47,7 +47,7 @@ Demo accounts, the password for all of them is `teamup123`:
 | Email | What to show |
 |---|---|
 | `organizer@teamup.sport` | owns the demo tournaments: brackets, scores, editing, removing teams |
-| `player@teamup.sport` | captain of Spikers and North Stars, 4 finished tournaments, badges and certificates |
+| `player@teamup.sport` | Abzal, captain of Spikers and North Stars, 4 finished tournaments, badges and certificates |
 | `alina@teamup.sport` | a free player, can be invited to a team |
 
 ## Deploy (Render, free)
@@ -65,7 +65,7 @@ The settings are also in `render.yaml`. A free instance sleeps after 15 minutes 
 | Backend | `server.js` | REST API + SQLite |
 | Frontend | `teamup.html`, `teamup.css` | the app served by the server. Plain HTML, JS and CSS, no build step |
 | Badges and team logos | `badges/`, `logos/` | icons by Lorc and Delapouite, [game-icons.net](https://game-icons.net), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), background removed and recolored |
-| Avatars | `avatars/` | [Notionists](https://www.dicebear.com/styles/notionists/) by Zoish, CC0 1.0 |
+| Avatars | `avatars/` | [Notionists](https://www.dicebear.com/styles/notionists/) by Zoish, CC0 1.0. `abzal.jpg` is a stock photo by [Kuanish Reymbaev](https://unsplash.com/photos/I8m1x6SDisw) on Unsplash, the demo name is made up |
 | Test cases | `TEST_CASES.md` | manual and API test cases for every feature |
 | Old prototype | `src/`, `index.html`, `vite.config.js` | early React prototype with a mock API. Not used any more, kept for history |
 
