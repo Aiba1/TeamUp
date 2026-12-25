@@ -35,6 +35,7 @@ The settings are also in `render.yaml`. A free instance sleeps after 15 minutes 
 | Backend | `server.js` | REST API + SQLite |
 | Frontend | `teamup.html`, `teamup.css` | the app served by the server. Plain HTML, JS and CSS, no build step |
 | Badges | `badges/` | icons by Lorc and Delapouite, [game-icons.net](https://game-icons.net), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), background removed and recolored |
+| Avatars | `avatars/` | [Notionists](https://www.dicebear.com/styles/notionists/) by Zoish, CC0 1.0 |
 | Test cases | `TEST_CASES.md` | manual and API test cases for every feature |
 | Old prototype | `src/`, `index.html`, `vite.config.js` | early React prototype with a mock API. Not used any more, kept for history |
 
@@ -47,6 +48,7 @@ The settings are also in `render.yaml`. A free instance sleeps after 15 minutes 
 | POST | /api/logout | token | |
 | GET | /api/me | token | current user with profile |
 | PUT | /api/profile | token | sport, level, availability, role, listed |
+| PUT | /api/avatar | token | avatar: /avatars/1.svg to 12.svg, or a JPEG data URL |
 | PUT | /api/account | token | name, email, new_password; password (current) to change email or password |
 | GET | /api/players | - | users who chose "show me in player search" |
 | GET | /api/events | - | all tournaments with teams, players and bracket |

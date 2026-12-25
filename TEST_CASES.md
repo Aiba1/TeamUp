@@ -174,11 +174,14 @@
 | PRF-04 | API | Длинная позиция | `role` 60 символов | Сохраняется первые 40 символов |
 | PRF-05 | API | Без авторизации | без токена | 401 |
 | PRF-06 | UI | Гость открывает профиль | `#/profile` | Экран `Log in first` |
-| PRF-07 | UI | Сохранение в форме | выбрать поля, отметить «Show me in player search» → Save | Тост `Profile saved` |
+| PRF-07 | UI | Сохранение в форме | Edit profile → выбрать поля, отметить «Show me in player search» → Save | Тост `Profile saved` |
 | PRF-08 | UI | Мои турниры | создать турнир → Profile | Турнир в таблице «My tournaments» |
 | PRF-09 | UI | Смена имени | Profile → Account → новое имя → Save account | Тост `Account saved`, имя обновилось в шапке |
 | PRF-10 | API | Смена почты без текущего пароля | `PUT /api/account` с новым email | 403, данные не изменились |
 | PRF-11 | API | Смена пароля | `PUT /api/account` `{new_password, password}` | 200, вход только с новым паролем, другие сессии закрыты |
+| PRF-12 | UI | Выбор аватарки | Profile → нажать на картинку → выбрать готовую | Тост `Picture saved`, аватарка обновилась в профиле и шапке |
+| PRF-13 | UI | Своё фото | Profile → картинка → Upload a photo | Фото обрезано до квадрата и сохранено |
+| PRF-14 | API | Неверная аватарка | `PUT /api/avatar` с `javascript:` или чужой ссылкой | 400 |
 
 ## 11. Поиск игроков и команд
 

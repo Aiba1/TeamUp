@@ -213,10 +213,26 @@ select.inp { appearance: none; padding-right: 32px; background-image: linear-gra
 .switch { margin-top: 22px; font-size: .9375rem; color: var(--muted); }
 .gate { max-width: 520px; padding: 40px 0; }
 .gate .row-btns { margin-top: 24px; }
-.profile { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 56px; }
-.profile .who { display: flex; gap: 14px; align-items: center; padding-bottom: 20px; margin-bottom: 22px; border-bottom: 2px solid var(--ink); }
-.profile .who .ava { width: 56px; height: 56px; font-size: 1.7rem; }
-.profile .account { margin-top: 32px; padding-top: 26px; border-top: 2px solid var(--ink); }
+.who { display: grid; grid-template-columns: 132px minmax(0, 1fr) auto; gap: 28px; align-items: center; padding-bottom: 36px; margin-bottom: 44px; border-bottom: 1px solid var(--rule); }
+.who .facts { display: flex; flex-wrap: wrap; gap: 12px 28px; margin: 18px 0 0; border: 0; }
+.who .facts div { padding: 0; border: 0; }
+.who-btns { display: grid; gap: 10px; align-self: start; }
+.ava-btn { position: relative; padding: 0; border: 0; background: none; cursor: pointer; }
+.ava-btn .ava { width: 132px; height: 132px; font-size: 3.4rem; }
+.ava-btn span { position: absolute; inset: auto 0 0; padding: 5px; background: rgba(13, 20, 17, .8); color: #fff; font-size: .8125rem; opacity: 0; transition: opacity .15s; }
+.ava-btn:hover span, .ava-btn:focus-visible span { opacity: 1; }
+.me .ava { width: 30px; height: 30px; }
+
+dialog { width: min(460px, calc(100% - 32px)); margin: auto; padding: 24px; background: var(--paper); color: var(--ink); border: 1px solid var(--rule); }
+dialog::backdrop { background: rgba(0, 0, 0, .65); }
+.dialog-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+.dialog-head .x { padding: 0 6px; border: 0; background: none; color: inherit; font-size: 1.7rem; line-height: 1; cursor: pointer; }
+.ava-list { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 18px; }
+.ava-list button { padding: 0; border: 3px solid transparent; background: none; cursor: pointer; }
+.ava-list button:hover, .ava-list .on { border-color: var(--accent); }
+.ava-list img { display: block; width: 100%; }
+.error { color: var(--accent); font-size: .875rem; }
+.error:empty { display: none; }
 .about-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; padding-top: 32px; }
 .about-grid p + p { margin-top: 14px; }
 .about-grid .lead { max-width: none; }
@@ -255,14 +271,10 @@ select.inp { appearance: none; padding-right: 32px; background-image: linear-gra
 #toast.show { opacity: 1; transform: none; }
 
 @media (max-width: 960px) {
-  .hero, .t-head, .t-body, .profile, .about-grid { grid-template-columns: minmax(0, 1fr); gap: 36px; }
+  .hero, .t-head, .t-body, .about-grid { grid-template-columns: minmax(0, 1fr); gap: 36px; }
   .people { grid-template-columns: 1fr 1fr; }
   .filters.five { grid-template-columns: 1fr 1fr; }
   .filters.five .inp:first-child { grid-column: 1 / -1; }
-}
-@media (min-width: 761px) {
-  .profile .sheet-head, .profile .trow { grid-template-columns: 70px minmax(0, 1fr) 90px 120px 24px; }
-  .profile .sheet-head span:nth-child(3), .profile .trow .sport, .profile .trow .thumb { display: none; }
 }
 @media (max-width: 760px) {
   .nav { display: none; }
@@ -272,6 +284,11 @@ select.inp { appearance: none; padding-right: 32px; background-image: linear-gra
   .page { padding-top: 32px; }
   .hero { padding-top: 36px; }
   .sheet-head { display: none; }
+  .who { grid-template-columns: 88px minmax(0, 1fr); gap: 18px; }
+  .who .ava-btn, .who .ava-btn .ava { width: 88px; height: 88px; }
+  .who .ava-btn { align-self: start; }
+  .who .ava-btn span { opacity: 1; padding: 2px; }
+  .who-btns { grid-column: 1 / -1; display: flex; flex-wrap: wrap; }
   .trow { grid-template-columns: 64px minmax(0, 1fr) auto; grid-template-areas: "date name go" "date meta go"; gap: 4px 14px; }
   .trow .date { grid-area: date; }
   .trow .main { grid-area: name; }

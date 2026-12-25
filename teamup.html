@@ -194,6 +194,25 @@ const COURTS = {
 const art = (sport, cls = '') => `<div class="art art-${COURTS[sport] ? sport : 'Basketball'} ${cls}" aria-hidden="true">
   <svg viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice">${COURTS[sport] || COURTS.Basketball}</svg></div>`;
 
+const AVATARS = Array.from({ length: 12 }, (_, i) => `/avatars/${i + 1}.svg`);
+const ava = p => p.avatar ? `<img class="ava" src="${esc(p.avatar)}" alt="">` : `<div class="ava ${p.type === 'Team' ? 'team' : ''}">${esc(p.name[0])}</div>`;
+const dialog = (id, title, body) => `
+  <dialog id="${id}">
+    <div class="dialog-head"><h2 class="display h3">${title}</h2><button type="button" class="x" data-close aria-label="Close">×</button></div>
+    ${body}
+  </dialog>`;
+async function squarePhoto(file) {
+  const img = await createImageBitmap(file);
+  const side = Math.min(img.width, img.height);
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 256, 256);
+  return canvas.toDataURL('image/jpeg', .8);
+}
+
 function tournamentTable(list, emptyText) {
   return `
   <div class="sheet">
@@ -397,7 +416,7 @@ const pages = {
              ['How do I get a certificate?', 'Play in a tournament to the end. Certificates and badges appear on the Awards page.'],
              ['Who can enter scores?', 'Only the organizer who created the tournament.']]
             .map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}
-          <p class="hint" style="margin-top:16px">Badge icons by Lorc and Delapouite, <a href="https://game-icons.net" class="link">game-icons.net</a>, <a href="https://creativecommons.org/licenses/by/3.0/" class="link">CC BY 3.0</a>, recolored.</p>
+          <p class="hint" style="margin-top:16px">Badge icons by Lorc and Delapouite, <a href="https://game-icons.net" class="link">game-icons.net</a>, <a href="https://creativecommons.org/licenses/by/3.0/" class="link">CC BY 3.0</a>, recolored. Avatars: Notionists by Zoish, CC0.</p>
         </div>
       </div>`);
   },
@@ -409,36 +428,56 @@ const pages = {
     if (!user) return authGate('see your profile');
     const u = user;
     const mine = activeFirst(events.filter(t => t.owner_id === u.id || myTeam(t)));
+    const list = played();
     return wrap(`
-      <div class="profile">
-        <div>
-          <div class="who">
-            <div class="ava">${esc(u.name[0].toUpperCase())}</div>
-            <div><h1 class="display h3">${esc(u.name)}</h1><p class="muted" style="font-size:.875rem">${esc(u.email)}</p></div>
+      <section class="who">
+        <button class="ava-btn" data-open="avatar-dialog" aria-label="Change picture">${ava(u)}<span>Change</span></button>
+        <div class="who-main">
+          <h1 class="display h2">${esc(u.name)}</h1>
+          <p class="muted">${u.listed ? 'Visible in player search' : 'Hidden from player search'}</p>
+          <div class="facts">
+            <div><span>Sport</span>${u.sport}</div>
+            <div><span>Level</span>${u.level}</div>
+            <div><span>Free</span>${u.availability}</div>
+            ${u.role ? `<div><span>Position</span>${esc(u.role)}</div>` : ''}
+            <div><span>Played</span>${list.length}</div>
+            <div><span>Won</span>${list.filter(isWinner).length}</div>
           </div>
-          <form id="profile-form" class="form">
-            <label class="field"><span>Sport</span><select name="sport" class="inp">${options(SPORTS, u.sport)}</select></label>
-            <label class="field"><span>Level</span><select name="level" class="inp">${options(LEVELS, u.level)}</select></label>
-            <label class="field"><span>Available</span><select name="availability" class="inp">${options(TIMES, u.availability)}</select></label>
-            <label class="field"><span>Position or note</span><input name="role" class="inp" maxlength="40" value="${esc(u.role || '')}" placeholder="Goalkeeper"></label>
-            <label class="check"><input type="checkbox" name="listed" ${u.listed ? 'checked' : ''}> Show me in player search</label>
-            <div class="row-btns"><button class="btn">Save profile</button><button type="button" id="logout" class="btn line">Log out</button></div>
-          </form>
-          <form id="account-form" class="form account">
-            <h2 class="display h3">Account</h2>
-            <label class="field"><span>Name</span><input name="name" class="inp" required maxlength="60" value="${esc(u.name)}" autocomplete="name"></label>
-            <label class="field"><span>Email</span><input name="email" type="email" class="inp" required value="${esc(u.email)}" autocomplete="email"></label>
-            <label class="field"><span>New password</span><input name="new_password" type="password" minlength="8" class="inp" placeholder="Leave empty to keep the old one" autocomplete="new-password"></label>
-            <label class="field"><span>Current password</span><input name="password" type="password" class="inp" autocomplete="current-password"></label>
-            <p class="hint" style="margin-top:-10px">Needed only to change the email or password.</p>
-            <div><button class="btn">Save account</button></div>
-          </form>
         </div>
-        <div>
-          <div class="page-head"><div><p class="kicker">Created or joined</p><h2 class="display h2">My tournaments</h2></div><a href="#/create" class="btn line sm">New tournament</a></div>
-          <div style="margin-top:-2px">${tournamentTable(mine, 'You haven’t created or joined a tournament yet.')}</div>
+        <div class="who-btns">
+          <button class="btn sm" data-open="profile-dialog">Edit profile</button>
+          <button class="btn line sm" data-open="account-dialog">Account</button>
+          <button class="btn line sm" id="logout">Log out</button>
         </div>
-      </div>`);
+      </section>
+
+      <div class="page-head"><div><p class="kicker">Created or joined</p><h2 class="display h2">My tournaments</h2></div><a href="#/create" class="btn line sm">New tournament</a></div>
+      <div style="margin-top:-2px">${tournamentTable(mine, 'You haven’t created or joined a tournament yet.')}</div>
+
+      ${dialog('avatar-dialog', 'Profile picture', `
+        <div class="ava-list">${AVATARS.map(src => `<button type="button" data-avatar="${src}" class="${src === u.avatar ? 'on' : ''}" aria-label="Use this picture"><img src="${src}" alt=""></button>`).join('')}</div>
+        <label class="btn line block">Upload a photo<input type="file" id="photo" accept="image/*" hidden></label>
+        <p class="error" role="alert"></p>`)}
+      ${dialog('profile-dialog', 'Edit profile', `
+        <form id="profile-form" class="form">
+          <label class="field"><span>Sport</span><select name="sport" class="inp">${options(SPORTS, u.sport)}</select></label>
+          <label class="field"><span>Level</span><select name="level" class="inp">${options(LEVELS, u.level)}</select></label>
+          <label class="field"><span>Available</span><select name="availability" class="inp">${options(TIMES, u.availability)}</select></label>
+          <label class="field"><span>Position or note</span><input name="role" class="inp" maxlength="40" value="${esc(u.role || '')}" placeholder="Goalkeeper"></label>
+          <label class="check"><input type="checkbox" name="listed" ${u.listed ? 'checked' : ''}> Show me in player search</label>
+          <p class="error" role="alert"></p>
+          <button class="btn">Save profile</button>
+        </form>`)}
+      ${dialog('account-dialog', 'Account', `
+        <form id="account-form" class="form">
+          <label class="field"><span>Name</span><input name="name" class="inp" required maxlength="60" value="${esc(u.name)}" autocomplete="name"></label>
+          <label class="field"><span>Email</span><input name="email" type="email" class="inp" required value="${esc(u.email)}" autocomplete="email"></label>
+          <label class="field"><span>New password</span><input name="new_password" type="password" minlength="8" class="inp" placeholder="Leave empty to keep the old one" autocomplete="new-password"></label>
+          <label class="field"><span>Current password</span><input name="password" type="password" class="inp" autocomplete="current-password"></label>
+          <p class="hint" style="margin-top:-10px">Needed only to change the email or password.</p>
+          <p class="error" role="alert"></p>
+          <button class="btn">Save account</button>
+        </form>`)}`);
   },
 
   awards() {
@@ -677,7 +716,7 @@ const after = {
       $('#s-list').innerHTML = list.map(p => `
         <article class="person">
           <div class="person-top">
-            <div class="ava ${p.type === 'Team' ? 'team' : ''}">${esc(p.name[0])}</div>
+            ${ava(p)}
             <div><h3>${esc(p.name)}</h3><p class="role">${p.type}${p.role ? ' · ' + esc(p.role) : ''}</p></div>
           </div>
           <div class="facts">
@@ -711,18 +750,30 @@ const after = {
   },
 
   profile() {
-    $('#profile-form')?.addEventListener('submit', e => {
+    if (!user) return;
+    document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => $('#' + b.dataset.open).showModal());
+    document.querySelectorAll('dialog').forEach(d => d.onclick = e => { if (e.target === d || e.target.closest('[data-close]')) d.close(); });
+
+    const save = (path, data, dialogId, text) => api(path, 'PUT', data)
+      .then(async () => { await route(); toast(text); })
+      .catch(err => { $(`${dialogId} .error`).textContent = err.message; });
+
+    document.querySelectorAll('[data-avatar]').forEach(b => b.onclick = () => save('/avatar', { avatar: b.dataset.avatar }, '#avatar-dialog', 'Picture saved'));
+    $('#photo').addEventListener('change', e => {
+      if (!e.target.files[0]) return;
+      squarePhoto(e.target.files[0])
+        .then(avatar => save('/avatar', { avatar }, '#avatar-dialog', 'Picture saved'))
+        .catch(() => { $('#avatar-dialog .error').textContent = 'This file is not a picture'; });
+      e.target.value = '';
+    });
+    $('#profile-form').addEventListener('submit', e => {
       e.preventDefault();
       const d = Object.fromEntries(new FormData(e.target));
-      api('/profile', 'PUT', { ...d, listed: !!d.listed })
-        .then(u => { user = u; toast('Profile saved'); })
-        .catch(err => toast(err.message));
+      save('/profile', { ...d, listed: !!d.listed }, '#profile-dialog', 'Profile saved');
     });
-    $('#account-form')?.addEventListener('submit', e => {
+    $('#account-form').addEventListener('submit', e => {
       e.preventDefault();
-      api('/account', 'PUT', Object.fromEntries(new FormData(e.target)))
-        .then(async () => { await route(); toast('Account saved'); })
-        .catch(err => toast(err.message));
+      save('/account', Object.fromEntries(new FormData(e.target)), '#account-dialog', 'Account saved');
     });
     $('#logout')?.addEventListener('click', async () => {
       await api('/logout', 'POST').catch(() => {});
@@ -744,7 +795,7 @@ function authAfter() {
 
 function renderAuth() {
   $('#auth-area').innerHTML = user
-    ? `<a href="#/notifications" class="me" title="Notifications" aria-label="Notifications">🔔${user.unread ? ` <b>${user.unread}</b>` : ''}</a><a href="#/profile" class="me"><span class="ava" style="width:30px;height:30px;font-size:1rem">${esc(user.name[0].toUpperCase())}</span>${esc(user.name)}</a>`
+    ? `<a href="#/notifications" class="me" title="Notifications" aria-label="Notifications">🔔${user.unread ? ` <b>${user.unread}</b>` : ''}</a><a href="#/profile" class="me">${ava(user)}${esc(user.name)}</a>`
     : `<a href="#/login" class="btn line sm">Log in</a><a href="#/signup" class="btn sm">Sign up</a>`;
 }
 async function loadUser() {

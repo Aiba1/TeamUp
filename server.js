@@ -74,6 +74,7 @@ addColumn('notifications', 'event_id', 'INTEGER');
 addColumn('notifications', 'kind', "TEXT DEFAULT 'info'");
 addColumn('events', 'time', "TEXT DEFAULT '10:00'");
 addColumn('registrations', 'code', 'TEXT');
+addColumn('users', 'avatar', 'TEXT');
 
 db.exec(`
   UPDATE OR IGNORE users SET email = lower(email);
@@ -83,6 +84,8 @@ db.exec(`
 
 const str = value => typeof value === 'string' ? value.trim() : '';
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const AVATAR = /^(\/avatars\/([1-9]|1[0-2])\.svg|data:image\/jpeg;base64,[A-Za-z0-9+/]+=*)$/;
+const AVATAR_SQL = "COALESCE(avatar, '/avatars/' || ((id - 1) % 12 + 1) || '.svg') AS avatar";
 const newCode = () => crypto.randomBytes(6).toString('hex');
 
 function hashPassword(password, salt = crypto.randomBytes(16).toString('hex')) {
@@ -103,14 +106,13 @@ function createSession(userId) {
 }
 function currentUser(req) {
   const token = (req.headers.authorization || '').replace('Bearer ', '');
-  const row = db.prepare(`SELECT s.created_at, u.id, u.name, u.email, u.sport, u.level, u.availability, u.role, u.listed
-    FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?`).get(token);
-  if (!row) return null;
-  if (Date.now() - row.created_at > SESSION_HOURS * 3600 * 1000) {
+  const session = db.prepare('SELECT user_id, created_at FROM sessions WHERE token = ?').get(token);
+  if (!session) return null;
+  if (Date.now() - session.created_at > SESSION_HOURS * 3600 * 1000) {
     db.prepare('DELETE FROM sessions WHERE token = ?').run(token);
     return null;
   }
-  const { created_at, ...user } = row;
+  const user = db.prepare(`SELECT id, name, email, sport, level, availability, role, listed, ${AVATAR_SQL} FROM users WHERE id = ?`).get(session.user_id);
   return { ...user, listed: !!user.listed };
 }
 
@@ -311,10 +313,10 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { 'Content-Type': 'text/css; charset=utf-8' });
       return res.end(fs.readFileSync('teamup.css'));
     }
-    const badge = path.match(/^\/badges\/([a-z-]+\.svg)$/);
-    if (req.method === 'GET' && badge && fs.existsSync(`badges/${badge[1]}`)) {
+    const image = path.match(/^\/((?:badges|avatars)\/[a-z0-9-]+\.svg)$/);
+    if (req.method === 'GET' && image && fs.existsSync(image[1])) {
       res.writeHead(200, { 'Content-Type': 'image/svg+xml' });
-      return res.end(fs.readFileSync(`badges/${badge[1]}`));
+      return res.end(fs.readFileSync(image[1]));
     }
 
     if (req.method === 'POST' && path === '/api/register') {
@@ -421,6 +423,15 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, currentUser(req));
     }
 
+    if (req.method === 'PUT' && path === '/api/avatar') {
+      const user = currentUser(req);
+      if (!user) return send(res, 401, { error: 'Log in first' });
+      const avatar = str(body.avatar);
+      if (!AVATAR.test(avatar)) return send(res, 400, { error: 'Choose a picture from the list or upload a smaller photo' });
+      db.prepare('UPDATE users SET avatar = ? WHERE id = ?').run(avatar, user.id);
+      return send(res, 200, currentUser(req));
+    }
+
     if (req.method === 'PUT' && path === '/api/account') {
       const user = currentUser(req);
       if (!user) return send(res, 401, { error: 'Log in first' });
@@ -450,7 +461,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'GET' && path === '/api/players') {
-      const rows = db.prepare('SELECT id, name, sport, level, availability, role FROM users WHERE listed = 1 ORDER BY id DESC').all();
+      const rows = db.prepare(`SELECT id, name, sport, level, availability, role, ${AVATAR_SQL} FROM users WHERE listed = 1 ORDER BY id DESC`).all();
       return send(res, 200, rows.map(r => ({ ...r, type: 'Player' })));
     }
 
