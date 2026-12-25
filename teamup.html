@@ -985,7 +985,9 @@ async function route() {
 async function redraw() {
   const scores = [...document.querySelectorAll('.score')].map(x => [`[data-r="${x.dataset.r}"][data-i="${x.dataset.i}"][data-k="${x.dataset.k}"]`, x.value]);
   const opened = [...document.querySelectorAll('.seeds details')].map(d => d.open);
+  const scrolled = $('.bracket-scroll')?.scrollLeft;
   await route();
+  if (scrolled) $('.bracket-scroll')?.scrollTo(scrolled, 0);
   scores.forEach(([selector, value]) => { if ($(selector)) $(selector).value = value; });
   document.querySelectorAll('.seeds details').forEach((d, i) => { d.open = opened[i] ?? d.open; });
 }
