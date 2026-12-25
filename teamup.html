@@ -77,10 +77,10 @@ const BADGES = [
 ];
 
 const demoTeams = [
-  { name: 'North Stars', sport: 'Basketball', level: 'Intermediate', availability: 'Weekends', role: 'Looking for 2 players', type: 'Team' },
-  { name: 'FC Steppe', sport: 'Football', level: 'Beginner', availability: 'Evenings', role: 'Looking for a goalkeeper', type: 'Team' },
-  { name: 'Net Ninjas', sport: 'Volleyball', level: 'Advanced', availability: 'Weekends', role: 'Looking for a setter', type: 'Team' },
-  { name: 'Pixel Squad', sport: 'Esports', level: 'Intermediate', availability: 'Evenings', role: 'Looking for 1 player', type: 'Team' },
+  { name: 'North Stars', avatar: '/logos/1.svg', sport: 'Basketball', level: 'Intermediate', availability: 'Weekends', role: 'Looking for 2 players', type: 'Team' },
+  { name: 'FC Steppe', avatar: '/logos/8.svg', sport: 'Football', level: 'Beginner', availability: 'Evenings', role: 'Looking for a goalkeeper', type: 'Team' },
+  { name: 'Net Ninjas', avatar: '/logos/7.svg', sport: 'Volleyball', level: 'Advanced', availability: 'Weekends', role: 'Looking for a setter', type: 'Team' },
+  { name: 'Pixel Squad', avatar: '/logos/6.svg', sport: 'Esports', level: 'Intermediate', availability: 'Evenings', role: 'Looking for 1 player', type: 'Team' },
 ];
 let players = [];
 let notes = [];
@@ -137,7 +137,7 @@ function bracketHTML(t, editable) {
     const side = (team, key, s) => {
       const cls = !team ? 'ph' : m.w ? (m.w === team ? 'win' : 'lose') : '';
       return `<div class="side ${cls}">
-        <span class="tm">${team ? esc(team) : (r ? 'Winner TBD' : 'Bye')}</span>
+        ${teamLogo(t.registrations.find(x => x.team === team))}<span class="tm">${team ? esc(team) : (r ? 'Winner TBD' : 'Bye')}</span>
         ${ready ? `<input class="score" data-r="${r}" data-i="${i}" data-k="${key}" inputmode="numeric" maxlength="3" aria-label="Score for ${esc(team)}" value="${s}">`
           : `<span class="sc">${s !== '' ? s : ''}</span>`}
       </div>`;
@@ -196,11 +196,16 @@ const art = (sport, cls = '') => `<div class="art art-${COURTS[sport] ? sport : 
 
 const AVATARS = Array.from({ length: 12 }, (_, i) => `/avatars/${i + 1}.svg`);
 const ava = p => p.avatar ? `<img class="ava" src="${esc(p.avatar)}" alt="">` : `<div class="ava ${p.type === 'Team' ? 'team' : ''}">${esc(p.name[0])}</div>`;
+const teamLogo = team => team ? `<img class="logo" src="/logos/${team.logo}.svg" alt="">` : '';
 const dialog = (id, title, body) => `
   <dialog id="${id}">
     <div class="dialog-head"><h2 class="display h3">${title}</h2><button type="button" class="x" data-close aria-label="Close">×</button></div>
     ${body}
   </dialog>`;
+function bindDialogs() {
+  document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => $('#' + b.dataset.open).showModal());
+  document.querySelectorAll('dialog').forEach(d => d.onclick = e => { if (e.target === d || e.target.closest('[data-close]')) d.close(); });
+}
 async function squarePhoto(file) {
   const img = await createImageBitmap(file);
   const side = Math.min(img.width, img.height);
@@ -333,7 +338,8 @@ const pages = {
           <p class="cap">${t.teams.length} of ${t.max} teams${open ? ` · ${left} spot${left === 1 ? '' : 's'} left` : ''}</p>
           <div class="cap-bar"><i style="width:${Math.min(100, t.teams.length / t.max * 100)}%"></i></div>
           <div style="margin-top:18px">
-          ${mine ? `<h3 class="display h3">You're in</h3><p class="muted">${captain ? 'You are the captain of' : 'You play for'} <b style="color:var(--ink)">${esc(mine.team)}</b>.</p>
+          ${mine ? `<div class="my-team">${teamLogo(mine)}<div><h3 class="display h3">You're in</h3><p class="muted">${captain ? 'You are the captain of' : 'You play for'} <b style="color:var(--ink)">${esc(mine.team)}</b>.</p></div></div>
+            ${captain ? '<button data-open="logo-dialog" class="btn line block" style="margin-top:14px">Change team logo</button>' : ''}
             ${t.locked ? '<p class="hint" style="margin-top:8px">Teams are locked: less than 5 hours to the start.</p>'
             : captain && !t.bracket ? `<button data-remove-team="${mine.id}" class="btn danger block" style="margin-top:14px">Withdraw team</button>`
             : !captain ? `<button data-leave="${mine.id}" class="btn danger block" style="margin-top:14px">Leave team</button>` : ''}`
@@ -371,7 +377,9 @@ const pages = {
           <p class="note">${owner ? (t.bracket ? 'You are the organizer. Enter both scores and save; the winner moves on.' : 'Generating the bracket closes registration.') : 'Only the organizer enters results.'}</p>
           ${bracketHTML(t, owner)}
         </div>
-      </section>`);
+      </section>
+      ${captain ? dialog('logo-dialog', 'Team logo', `
+        <div class="ava-list logos">${Array.from({ length: 10 }, (_, i) => `<button type="button" data-logo="${i + 1}" class="${mine.logo === i + 1 ? 'on' : ''}" aria-label="Use logo ${i + 1}"><img src="/logos/${i + 1}.svg" alt=""></button>`).join('')}</div>`) : ''}`);
   },
 
   create() {
@@ -416,7 +424,7 @@ const pages = {
              ['How do I get a certificate?', 'Play in a tournament to the end. Certificates and badges appear on the Awards page.'],
              ['Who can enter scores?', 'Only the organizer who created the tournament.']]
             .map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}
-          <p class="hint" style="margin-top:16px">Badge icons by Lorc and Delapouite, <a href="https://game-icons.net" class="link">game-icons.net</a>, <a href="https://creativecommons.org/licenses/by/3.0/" class="link">CC BY 3.0</a>, recolored. Avatars: Notionists by Zoish, CC0.</p>
+          <p class="hint" style="margin-top:16px">Badge and team icons by Lorc and Delapouite, <a href="https://game-icons.net" class="link">game-icons.net</a>, <a href="https://creativecommons.org/licenses/by/3.0/" class="link">CC BY 3.0</a>, recolored. Avatars: Notionists by Zoish, CC0.</p>
         </div>
       </div>`);
   },
@@ -558,7 +566,7 @@ function teamRow(t, team, i) {
   const canRemoveTeam = user && t.owner_id === user.id && !t.bracket && !t.locked;
   return `
   <li><details ${team === myTeam(t) ? 'open' : ''}>
-    <summary><span class="num">${i + 1}</span><span class="tm">${esc(team.team)}</span><span class="num">${team.members.length || ''}</span></summary>
+    <summary><span class="num">${i + 1}</span>${teamLogo(team)}<span class="tm">${esc(team.team)}</span><span class="num">${team.members.length || ''}</span></summary>
     <ul class="roster">
       ${team.members.map(p => `
         <li>${esc(p.name)}${p.id === team.user_id ? ' <em>captain</em>'
@@ -651,6 +659,11 @@ const after = {
   tournament(id) {
     const t = findT(id); if (!t) return;
     const mine = t.registrations.find(r => user && r.user_id === user.id);
+    bindDialogs();
+    document.querySelectorAll('[data-logo]').forEach(b => b.onclick = () => {
+      $('#logo-dialog').close();
+      run(api(`/events/${t.id}/teams/${mine.id}`, 'PUT', { logo: +b.dataset.logo }), 'Logo saved');
+    });
     $('#share-invite')?.addEventListener('click', async () => {
       const url = `${location.origin}/#/invite/${t.id}-${user.id}${mine ? '-' + mine.code : ''}`;
       const text = `${user.name} invites you to ${t.name}: ${url}`;
@@ -751,9 +764,7 @@ const after = {
 
   profile() {
     if (!user) return;
-    document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => $('#' + b.dataset.open).showModal());
-    document.querySelectorAll('dialog').forEach(d => d.onclick = e => { if (e.target === d || e.target.closest('[data-close]')) d.close(); });
-
+    bindDialogs();
     const save = (path, data, dialogId, text) => api(path, 'PUT', data)
       .then(async () => { await route(); toast(text); })
       .catch(err => { $(`${dialogId} .error`).textContent = err.message; });

@@ -9,6 +9,7 @@ const DB_FILE = process.env.DB_FILE || 'teamup.db';
 const SESSION_HOURS = 24;
 const LOCK_HOURS = 5;
 const MAX_MEMBERS = 15;
+const TEAM_LOGOS = 10;
 const MAX_LOGIN_ATTEMPTS = 10;
 const SPORTS = ['Basketball', 'Football', 'Volleyball', 'Tennis', 'Esports'];
 const LEVELS = ['Beginner', 'Intermediate', 'Advanced'];
@@ -75,10 +76,12 @@ addColumn('notifications', 'kind', "TEXT DEFAULT 'info'");
 addColumn('events', 'time', "TEXT DEFAULT '10:00'");
 addColumn('registrations', 'code', 'TEXT');
 addColumn('users', 'avatar', 'TEXT');
+addColumn('registrations', 'logo', 'INTEGER');
 
 db.exec(`
   UPDATE OR IGNORE users SET email = lower(email);
   UPDATE registrations SET code = lower(hex(randomblob(6))) WHERE code IS NULL;
+  UPDATE registrations SET logo = (id - 1) % 10 + 1 WHERE logo IS NULL;
   INSERT OR IGNORE INTO members SELECT id, user_id FROM registrations WHERE user_id IS NOT NULL;
 `);
 
@@ -147,7 +150,7 @@ const startsAt = e => Date.parse(`${e.date}T${e.time}:00+05:00`);
 const champion = rounds => rounds?.at(-1)[0].w;
 
 function getTeams(eventId, viewer) {
-  const teams = db.prepare('SELECT id, team, user_id, code FROM registrations WHERE event_id = ? ORDER BY id').all(eventId);
+  const teams = db.prepare('SELECT id, team, user_id, code, logo FROM registrations WHERE event_id = ? ORDER BY id').all(eventId);
   const members = db.prepare('SELECT u.id, u.name FROM members m JOIN users u ON u.id = m.user_id WHERE m.registration_id = ? ORDER BY m.rowid');
   return teams.map(({ code, ...t }) => ({
     ...t,
@@ -176,6 +179,8 @@ const teamOf = (event, userId) => event.registrations.find(r => r.members.some(p
 function addTeam(eventId, team, captainId = null) {
   const { lastInsertRowid } = db.prepare('INSERT INTO registrations (event_id, user_id, team, code) VALUES (?, ?, ?, ?)')
     .run(eventId, captainId, team, newCode());
+  const known = db.prepare('SELECT logo FROM registrations WHERE team = ? AND logo IS NOT NULL ORDER BY id DESC').get(team);
+  db.prepare('UPDATE registrations SET logo = ? WHERE id = ?').run(known?.logo ?? (Number(lastInsertRowid) - 1) % TEAM_LOGOS + 1, lastInsertRowid);
   if (captainId) addMember(lastInsertRowid, captainId);
   return lastInsertRowid;
 }
@@ -313,7 +318,7 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { 'Content-Type': 'text/css; charset=utf-8' });
       return res.end(fs.readFileSync('teamup.css'));
     }
-    const image = path.match(/^\/((?:badges|avatars)\/[a-z0-9-]+\.svg)$/);
+    const image = path.match(/^\/((?:badges|avatars|logos)\/[a-z0-9-]+\.svg)$/);
     if (req.method === 'GET' && image && fs.existsSync(image[1])) {
       res.writeHead(200, { 'Content-Type': 'image/svg+xml' });
       return res.end(fs.readFileSync(image[1]));
@@ -480,6 +485,17 @@ const server = http.createServer(async (req, res) => {
     }
 
     const tm = path.match(/^\/api\/events\/(\d+)\/teams\/(\d+)(?:\/members\/(\d+))?$/);
+    if (req.method === 'PUT' && tm && !tm[3]) {
+      const user = currentUser(req);
+      if (!user) return send(res, 401, { error: 'Log in first' });
+      const team = getEvent(tm[1])?.registrations.find(r => r.id === Number(tm[2]));
+      if (!team) return send(res, 404, { error: 'Team not found' });
+      if (team.user_id !== user.id) return send(res, 403, { error: 'Only the captain can change the logo' });
+      if (!Number.isInteger(body.logo) || body.logo < 1 || body.logo > TEAM_LOGOS) return send(res, 400, { error: `Choose a logo from 1 to ${TEAM_LOGOS}` });
+      db.prepare('UPDATE registrations SET logo = ? WHERE user_id = ? AND team = ?').run(body.logo, user.id, team.team);
+      return send(res, 200, getEvent(tm[1], user));
+    }
+
     if (req.method === 'DELETE' && tm) {
       const user = currentUser(req);
       if (!user) return send(res, 401, { error: 'Log in first' });

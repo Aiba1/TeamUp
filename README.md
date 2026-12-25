@@ -34,7 +34,7 @@ The settings are also in `render.yaml`. A free instance sleeps after 15 minutes 
 |---|---|---|
 | Backend | `server.js` | REST API + SQLite |
 | Frontend | `teamup.html`, `teamup.css` | the app served by the server. Plain HTML, JS and CSS, no build step |
-| Badges | `badges/` | icons by Lorc and Delapouite, [game-icons.net](https://game-icons.net), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), background removed and recolored |
+| Badges and team logos | `badges/`, `logos/` | icons by Lorc and Delapouite, [game-icons.net](https://game-icons.net), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), background removed and recolored |
 | Avatars | `avatars/` | [Notionists](https://www.dicebear.com/styles/notionists/) by Zoish, CC0 1.0 |
 | Test cases | `TEST_CASES.md` | manual and API test cases for every feature |
 | Old prototype | `src/`, `index.html`, `vite.config.js` | early React prototype with a mock API. Not used any more, kept for history |
@@ -57,6 +57,7 @@ The settings are also in `render.yaml`. A free instance sleeps after 15 minutes 
 | PUT | /api/events/:id | organizer | edit until the start |
 | DELETE | /api/events/:id | organizer | delete tournament (not a finished one) |
 | POST | /api/events/:id/join | token | register a team, you become the captain |
+| PUT | /api/events/:id/teams/:teamId | captain | logo: 1 to 10 |
 | DELETE | /api/events/:id/teams/:teamId | captain, organizer | withdraw a team, until 5 hours before the start and before the bracket |
 | DELETE | /api/events/:id/teams/:teamId/members/:userId | captain, the player | remove a player or leave, until 5 hours before the start |
 | POST | /api/invites | captain, organizer | `{ to, event }` invite a player |

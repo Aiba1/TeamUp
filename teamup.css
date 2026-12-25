@@ -150,7 +150,7 @@ select.inp { appearance: none; padding-right: 32px; background-image: linear-gra
 .sec-title { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding-bottom: 10px; margin-bottom: 4px; border-bottom: 1px solid var(--ink); }
 .seeds > li { border-bottom: 1px solid var(--rule); font-size: .9375rem; }
 .seeds > li.muted { padding: 9px 0; }
-.seeds summary { display: flex; gap: 14px; align-items: baseline; padding: 9px 0; cursor: pointer; list-style: none; }
+.seeds summary { display: flex; gap: 12px; align-items: center; padding: 9px 0; cursor: pointer; list-style: none; }
 .seeds summary::-webkit-details-marker { display: none; }
 .seeds summary:hover { color: var(--accent); }
 .seeds .tm { flex: 1; min-width: 0; overflow-wrap: anywhere; }
@@ -174,7 +174,7 @@ select.inp { appearance: none; padding-right: 32px; background-image: linear-gra
 .match.ready { border-color: var(--accent); box-shadow: 3px 3px 0 var(--accent-soft); }
 .side { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 34px; padding: 0 10px; font-size: .875rem; color: var(--ink-2); }
 .side + .side { border-top: 1px solid var(--rule); }
-.side .tm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side .tm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .side.ph .tm { color: var(--faint); font-style: italic; }
 .side.win { color: var(--ink); font-weight: 700; }
 .side.win .sc { color: var(--accent); }
@@ -231,6 +231,12 @@ dialog::backdrop { background: rgba(0, 0, 0, .65); }
 .ava-list button { padding: 0; border: 3px solid transparent; background: none; cursor: pointer; }
 .ava-list button:hover, .ava-list .on { border-color: var(--accent); }
 .ava-list img { display: block; width: 100%; }
+.ava-list.logos { grid-template-columns: repeat(5, 1fr); margin-bottom: 0; }
+.logo { flex: none; width: 24px; height: 24px; }
+.side .logo { width: 18px; height: 18px; }
+.side.lose .logo { opacity: .5; }
+.my-team { display: flex; gap: 14px; align-items: center; }
+.my-team .logo { width: 56px; height: 56px; }
 .error { color: var(--accent); font-size: .875rem; }
 .error:empty { display: none; }
 .about-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; padding-top: 32px; }
