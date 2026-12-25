@@ -5,7 +5,7 @@ Live: https://teamup-lonx.onrender.com
 
 ## What you can do in TeamUp
 
-![The organizer saves the final score and the phone shows the champion](docs/live.gif)
+![The organizer saves the final score and the player sees the champion screen](docs/live.gif)
 
 **If you organize**
 - Create a tournament: sport, date, place and how many teams can join.
@@ -65,7 +65,7 @@ The settings are also in `render.yaml`. A free instance sleeps after 15 minutes 
 | Backend | `server.js` | REST API + SQLite |
 | Frontend | `teamup.html`, `teamup.css` | the app served by the server. Plain HTML, JS and CSS, no build step |
 | Badges and team logos | `badges/`, `logos/` | icons by Lorc and Delapouite, [game-icons.net](https://game-icons.net), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), background removed and recolored |
-| Avatars | `avatars/` | [Notionists](https://www.dicebear.com/styles/notionists/) by Zoish, CC0 1.0. `abzal.jpg` is a stock photo by [Kuanish Reymbaev](https://unsplash.com/photos/I8m1x6SDisw) on Unsplash, the demo name is made up |
+| Avatars | `avatars/` | [Notionists](https://www.dicebear.com/styles/notionists/) by Zoish, CC0 1.0. `abzal.jpg` is a photo from the web, only for the class demo, the demo name is made up |
 | Test cases | `TEST_CASES.md` | manual and API test cases for every feature |
 | Old prototype | `src/`, `index.html`, `vite.config.js` | early React prototype with a mock API. Not used any more, kept for history |
 
