@@ -223,12 +223,12 @@ function insertEvent(e, ownerId) {
 
 function seedDemo() {
   const password = hashPassword('teamup123');
-  const addUser = (name, login, sport, level, availability, role, listed = 1) =>
-    db.prepare('INSERT INTO users (name, email, password, sport, level, availability, role, listed) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(name, `${login}@teamup.sport`, password, sport, level, availability, role, listed).lastInsertRowid;
+  const addUser = (name, login, sport, level, availability, role) =>
+    db.prepare('INSERT INTO users (name, email, password, sport, level, availability, role, listed) VALUES (?, ?, ?, ?, ?, ?, ?, 1)')
+      .run(name, `${login}@teamup.sport`, password, sport, level, availability, role).lastInsertRowid;
 
-  const organizer = addUser('Demo Organizer', 'organizer', 'Basketball', 'Intermediate', 'Weekends', '', 0);
-  const player = addUser('Demo Player', 'player', 'Basketball', 'Intermediate', 'Weekends', 'Shooting guard', 0);
+  const organizer = addUser('Demo Organizer', 'organizer', 'Basketball', 'Intermediate', 'Weekends', '');
+  const player = addUser('Demo Player', 'player', 'Basketball', 'Intermediate', 'Weekends', 'Shooting guard');
   const aruzhan = addUser('Aruzhan K.', 'aruzhan', 'Basketball', 'Intermediate', 'Weekends', 'Point guard');
   const daniyar = addUser('Daniyar S.', 'daniyar', 'Football', 'Advanced', 'Evenings', 'Striker');
   const madina = addUser('Madina T.', 'madina', 'Volleyball', 'Beginner', 'Weekends', 'Libero');
@@ -325,7 +325,7 @@ const server = http.createServer(async (req, res) => {
       if (!EMAIL.test(email)) return send(res, 400, { error: 'Email is not valid' });
       if (typeof password !== 'string' || password.length < 8) return send(res, 400, { error: 'Password must be at least 8 characters' });
       if (db.prepare('SELECT id FROM users WHERE email = ?').get(email)) return send(res, 409, { error: 'Email already registered' });
-      const { lastInsertRowid } = db.prepare('INSERT INTO users (name, email, password) VALUES (?, ?, ?)')
+      const { lastInsertRowid } = db.prepare('INSERT INTO users (name, email, password, listed) VALUES (?, ?, ?, 1)')
         .run(name, email, hashPassword(password));
       return send(res, 201, { token: createSession(lastInsertRowid), user: { id: Number(lastInsertRowid), name, email } });
     }
