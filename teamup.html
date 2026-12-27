@@ -248,7 +248,7 @@ const pages = {
       <section class="hero">
         <div>
           <p class="kicker">For amateur leagues, campus cups and Sunday games</p>
-          <h1 class="display h1" style="margin-top:14px">Run the tournament.<br>Skip the group chat.</h1>
+          <h1 class="display h1" style="margin-top:14px">Run the tournament.<br></h1>
           <p class="lead">Post your event, collect team sign-ups, generate the bracket and enter scores as games finish. Players see the same table you do, so nobody has to ask what time they play.</p>
           <div class="row-btns">
             <a href="#/create" class="btn">Create a tournament</a>
@@ -442,7 +442,7 @@ const pages = {
     const list = played();
     return wrap(`
       <section class="who">
-        <button class="ava-btn" data-open="avatar-dialog" aria-label="Change picture">${ava(u)}<span>Change</span></button>
+        <button class="ava-btn" data-open="avatar-dialog" aria-label="Change photo">${ava(u)}<span>Change photo</span></button>
         <div class="who-main">
           <h1 class="display h2">${esc(u.name)}</h1>
           <p class="muted">${u.listed ? 'Visible in player search' : 'Hidden from player search'}</p>
@@ -456,8 +456,8 @@ const pages = {
           </div>
         </div>
         <div class="who-btns">
-          <button class="btn sm" data-open="account-dialog">Account</button>
-          <button class="btn line sm" data-open="profile-dialog">Edit profile</button>
+          <button class="btn sm" data-open="profile-dialog">Edit profile</button>
+          <button class="btn line sm" data-open="account-dialog">Account</button>
           <a class="btn line sm" href="#/player/${u.id}">Player card</a>
           <button class="btn line sm" id="logout">Log out</button>
         </div>
@@ -467,8 +467,9 @@ const pages = {
       <div style="margin-top:-2px">${tournamentTable(mine, 'You haven’t created or joined a tournament yet.')}</div>
 
       ${dialog('avatar-dialog', 'Profile picture', `
+        <label class="btn block">Upload your photo<input type="file" id="photo" accept="image/*" hidden></label>
+        <p class="hint" style="margin:14px 0">Or choose a picture:</p>
         <div class="ava-list">${AVATARS.map(src => `<button type="button" data-avatar="${src}" class="${src === u.avatar ? 'on' : ''}" aria-label="Use this picture"><img src="${src}" alt=""></button>`).join('')}</div>
-        <label class="btn line block">Upload a photo<input type="file" id="photo" accept="image/*" hidden></label>
         <p class="error" role="alert"></p>`)}
       ${dialog('profile-dialog', 'Edit profile', `
         <form id="profile-form" class="form">
@@ -918,7 +919,7 @@ const after = {
       if (!e.target.files[0]) return;
       squarePhoto(e.target.files[0])
         .then(avatar => save('/avatar', { avatar }, '#avatar-dialog', 'Picture saved'))
-        .catch(() => { $('#avatar-dialog .error').textContent = 'This file is not a picture'; });
+        .catch(() => { $('#avatar-dialog .error').textContent = 'Could not open this file, try a JPG or PNG'; });
       e.target.value = '';
     });
     $('#profile-form').addEventListener('submit', e => {

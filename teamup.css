@@ -219,8 +219,8 @@ select.inp { appearance: none; padding-right: 32px; background-image: linear-gra
 .who-btns { display: grid; gap: 10px; align-self: start; }
 .ava-btn { position: relative; padding: 0; border: 0; background: none; cursor: pointer; }
 .ava-btn .ava { width: 132px; height: 132px; font-size: 3.4rem; }
-.ava-btn span { position: absolute; inset: auto 0 0; padding: 5px; background: rgba(13, 20, 17, .8); color: #fff; font-size: .8125rem; opacity: 0; transition: opacity .15s; }
-.ava-btn:hover span, .ava-btn:focus-visible span { opacity: 1; }
+.ava-btn span { position: absolute; inset: auto 0 0; padding: 5px; background: rgba(13, 20, 17, .8); color: #fff; font-size: .8125rem; }
+.ava-btn:hover span, .ava-btn:focus-visible span { background: var(--accent); }
 .me .ava { width: 30px; height: 30px; }
 
 dialog { width: min(460px, calc(100% - 32px)); margin: auto; padding: 24px; background: var(--paper); color: var(--ink); border: 1px solid var(--rule); }
@@ -325,7 +325,7 @@ dialog::backdrop { background: rgba(0, 0, 0, .65); }
   .who { grid-template-columns: 88px minmax(0, 1fr); gap: 18px; }
   .who .ava-btn, .who .ava-btn .ava { width: 88px; height: 88px; }
   .who .ava-btn { align-self: start; }
-  .who .ava-btn span { opacity: 1; padding: 2px; }
+  .who .ava-btn span { padding: 2px; font-size: .75rem; }
   .who-btns { grid-column: 1 / -1; display: flex; flex-wrap: wrap; }
   .trow { grid-template-columns: 64px minmax(0, 1fr) auto; grid-template-areas: "date name go" "date meta go"; gap: 4px 14px; }
   .trow .date { grid-area: date; }
